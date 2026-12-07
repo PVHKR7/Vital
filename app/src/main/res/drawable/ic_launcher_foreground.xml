@@ -3,8 +3,12 @@
     android:height="108dp"
     android:viewportWidth="108"
     android:viewportHeight="108">
-    <!-- A simple cream "V" mark on the forest background. -->
+    <!-- Vital "Sprout": two leaves growing from one root form the V. Stays inside the 66dp safe zone. -->
     <path
         android:fillColor="#FFFCF5"
-        android:pathData="M34,40 L54,72 L74,40 L74,50 L54,82 L34,50 Z" />
+        android:pathData="M54,76 C40,70 32,54 37,36 C50,42 57,58 54,76 Z" />
+    <path
+        android:fillColor="#FFFCF5"
+        android:fillAlpha="0.72"
+        android:pathData="M54,76 C68,70 76,54 71,36 C58,42 51,58 54,76 Z" />
 </vector>

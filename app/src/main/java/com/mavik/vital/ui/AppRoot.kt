@@ -4,11 +4,11 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.collectAsState
 import com.mavik.vital.data.AppContainer
 import com.mavik.vital.ui.signin.SignInScreen
-import com.mavik.vital.ui.signedin.SignedInScreen
+import com.mavik.vital.ui.today.TodayScreen
 
 /**
  * Root of the app: shows the sign-in screen when signed out,
- * otherwise the signed-in screen.
+ * otherwise the Today screen.
  */
 @Composable
 fun AppRoot(container: AppContainer) {
@@ -17,9 +17,6 @@ fun AppRoot(container: AppContainer) {
     if (currentUser == null) {
         SignInScreen(container = container)
     } else {
-        SignedInScreen(
-            user = currentUser,
-            onSignOut = { container.authRepository.signOut() },
-        )
+        TodayScreen(uid = currentUser.uid, container = container)
     }
 }

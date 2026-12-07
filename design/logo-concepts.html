@@ -1,0 +1,90 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Vital — logo concepts</title>
+<link href="https://fonts.googleapis.com/css2?family=Manrope:wght@400;600;700&family=Newsreader:opsz,wght@6..72,500&display=swap" rel="stylesheet">
+<style>
+  :root { --bg:#F6F1E7; --surface:#FFFCF5; --hair:#E3DACA; --ink:#2A251F; --ink2:#6A6155; --forest:#2F5D45; }
+  * { box-sizing:border-box; margin:0; }
+  body { background:var(--bg); color:var(--ink); font-family:Manrope, sans-serif; padding:40px; }
+  h1 { font-family:Newsreader, serif; font-weight:500; font-size:34px; }
+  .sub { color:var(--ink2); margin:6px 0 32px; }
+  .grid { display:grid; grid-template-columns:repeat(auto-fit, minmax(360px, 1fr)); gap:20px; max-width:1000px; }
+  .card { background:var(--surface); border:1px solid var(--hair); border-radius:20px; padding:24px; }
+  .card h2 { font-size:17px; font-weight:700; }
+  .card p { color:var(--ink2); font-size:14px; line-height:1.5; margin:4px 0 20px; }
+  .row { display:flex; align-items:flex-end; gap:22px; }
+  .row + .row { margin-top:18px; }
+  .tile { overflow:hidden; flex:none; }
+  .tile svg { display:block; width:100%; height:100%; }
+  .sq  { border-radius:24%; }
+  .rd  { border-radius:50%; }
+  .lbl { font-size:11px; color:var(--ink2); text-align:center; margin-top:6px; }
+  .home { display:flex; gap:14px; background:#3B3833; padding:14px 18px; border-radius:16px; }
+  .home .tile { width:48px; height:48px; }
+  .dark { background:#1A1815; padding:12px; border-radius:14px; display:flex; gap:12px; align-items:center; }
+</style>
+</head>
+<body>
+<h1>Vital — logo concepts</h1>
+<div class="sub">Each shown as the full icon, round mask, home-screen size, a tiny 24 px size, and the Android 13+ themed (monochrome) icon.</div>
+
+<!-- Glyphs drawn on a 108×108 adaptive-icon canvas; everything stays inside the 66 px safe circle. -->
+<svg width="0" height="0" style="position:absolute">
+  <defs>
+    <!-- A: Lettermark -->
+    <symbol id="A" viewBox="0 0 108 108">
+      <path d="M36 38 L54 72 L72 38" fill="none" stroke="currentColor" stroke-width="9" stroke-linecap="round" stroke-linejoin="round"/>
+    </symbol>
+    <!-- B: Sprout — two leaves meeting at the root form the V -->
+    <symbol id="B" viewBox="0 0 108 108">
+      <path d="M54 76 C40 70 32 54 37 36 C50 42 57 58 54 76 Z" fill="currentColor"/>
+      <path d="M54 76 C68 70 76 54 71 36 C58 42 51 58 54 76 Z" fill="currentColor" opacity=".72"/>
+    </symbol>
+    <!-- C: Pulse — a heartbeat line whose spike is the V -->
+    <symbol id="C" viewBox="0 0 108 108">
+      <path d="M28 56 H40 L47 70 L59 36 L66 56 H80" fill="none" stroke="currentColor" stroke-width="7" stroke-linecap="round" stroke-linejoin="round"/>
+    </symbol>
+    <!-- D: Sunrise — a V valley with the sun rising in it: one day at a time -->
+    <symbol id="D" viewBox="0 0 108 108">
+      <circle cx="54" cy="44" r="9" fill="var(--accent, currentColor)"/>
+      <path d="M30 46 L54 74 L78 46" fill="none" stroke="currentColor" stroke-width="8" stroke-linecap="round" stroke-linejoin="round"/>
+    </symbol>
+  </defs>
+</svg>
+
+<div class="grid" id="grid"></div>
+
+<script>
+  const concepts = [
+    { id:'A', name:'A · Lettermark', note:'A clean, even-weight V with rounded ends. Quiet and confident — the safest choice.', bg:'#2F5D45', fg:'#FFFCF5' },
+    { id:'B', name:'B · Sprout', note:'Two leaves growing from one root form the V. Growth and health, without a literal leaf icon.', bg:'#2F5D45', fg:'#FFFCF5' },
+    { id:'C', name:'C · Pulse', note:'A heartbeat line whose spike is the V. Says "health tracker" at a glance; a bit more expected.', bg:'#EEE7DA', fg:'#2F5D45' },
+    { id:'D', name:'D · Sunrise / Arms up', note:'A sun rising over a V valley — which also reads as a figure with arms raised. Energetic; uses the clay accent.', bg:'#2F5D45', fg:'#FFFCF5', accent:'#E0A080' },
+  ];
+  const icon = (c, cls, size, bg = c.bg, fg = c.fg, accent = c.accent) =>
+    `<div class="tile ${cls}" style="width:${size}px;height:${size}px">
+       <svg viewBox="0 0 108 108" style="color:${fg};--accent:${accent || fg}">
+         <rect width="108" height="108" fill="${bg}"/><use href="#${c.id}"/>
+       </svg></div>`;
+  document.getElementById('grid').innerHTML = concepts.map(c => `
+    <div class="card">
+      <h2>${c.name}</h2><p>${c.note}</p>
+      <div class="row">
+        <div>${icon(c,'sq',132)}<div class="lbl">Icon</div></div>
+        <div>${icon(c,'rd',96)}<div class="lbl">Round</div></div>
+        <div>${icon(c,'rd',24)}<div class="lbl">24 px</div></div>
+      </div>
+      <div class="row">
+        <div class="home">${icon(c,'rd',48)}${icon(c,'sq',48)}</div>
+        <div class="dark">
+          ${icon(c,'rd',40,'#23332A','#8DBF9C','#8DBF9C')}
+          ${icon(c,'rd',40,'#E1EADB','#2F5D45','#2F5D45')}
+        </div>
+      </div>
+      <div class="lbl" style="text-align:left">Home screen · Themed icon (dark / light)</div>
+    </div>`).join('');
+</script>
+</body>
+</html>

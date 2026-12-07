@@ -1,0 +1,151 @@
+package com.mavik.vital.ui.today
+
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.PaddingValues
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.material3.DatePicker
+import androidx.compose.material3.DatePickerDialog
+import androidx.compose.material3.ExperimentalMaterial3Api
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Scaffold
+import androidx.compose.material3.SnackbarDuration
+import androidx.compose.material3.SnackbarHost
+import androidx.compose.material3.SnackbarHostState
+import androidx.compose.material3.SnackbarResult
+import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
+import androidx.compose.material3.rememberDatePickerState
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.collectAsState
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.unit.dp
+import androidx.lifecycle.viewmodel.compose.viewModel
+import com.mavik.vital.data.AppContainer
+import com.mavik.vital.ui.today.components.BpCard
+import com.mavik.vital.ui.today.components.DateHeader
+import com.mavik.vital.ui.today.components.ScreenTimeCard
+import com.mavik.vital.ui.today.components.StepsCard
+import com.mavik.vital.ui.today.components.WaterCard
+import com.mavik.vital.ui.today.components.WeightCard
+import kotlinx.coroutines.launch
+import java.time.Instant
+import java.time.LocalDate
+import java.time.ZoneOffset
+
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+fun TodayScreen(uid: String, container: AppContainer) {
+    val viewModel: TodayViewModel = viewModel(key = uid, factory = TodayViewModel.factory(uid, container))
+    val dayKey by viewModel.dayKey.collectAsState()
+    val day by viewModel.dayData.collectAsState()
+
+    val snackbarHostState = remember { SnackbarHostState() }
+    val scope = rememberCoroutineScope()
+    var showDatePicker by remember { mutableStateOf(false) }
+
+    val onQuickAddWater: (Int) -> Unit = { ml ->
+        viewModel.addWater(ml)
+        scope.launch {
+            val result = snackbarHostState.showSnackbar(
+                message = "Added $ml ml",
+                actionLabel = "Undo",
+                duration = SnackbarDuration.Short,
+            )
+            if (result == SnackbarResult.ActionPerformed) viewModel.undoLastWater()
+        }
+    }
+
+    Scaffold(
+        containerColor = MaterialTheme.colorScheme.background,
+        snackbarHost = { SnackbarHost(snackbarHostState) },
+    ) { padding ->
+        LazyColumn(
+            modifier = Modifier
+                .fillMaxSize()
+                .padding(padding)
+                .padding(horizontal = 20.dp),
+            contentPadding = PaddingValues(vertical = 12.dp),
+            verticalArrangement = Arrangement.spacedBy(12.dp),
+        ) {
+            item {
+                DateHeader(
+                    dayKey = dayKey,
+                    onPrevious = viewModel::previousDay,
+                    onNext = viewModel::nextDay,
+                    onPickDate = { showDatePicker = true },
+                )
+            }
+            item {
+                WeightCard(
+                    morning = day?.morningWeight,
+                    night = day?.nightWeight,
+                    onSaveMorning = { viewModel.setWeight("morning", it) },
+                    onSaveNight = { viewModel.setWeight("night", it) },
+                )
+            }
+            item {
+                BpCard(
+                    morning = day?.morningBp.orEmpty(),
+                    evening = day?.eveningBp.orEmpty(),
+                    onAddReading = { session, sys, dia, pulse -> viewModel.addBpReading(session, sys, dia, pulse) },
+                )
+            }
+            item {
+                Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                    StepsCard(
+                        steps = day?.steps,
+                        onSave = { viewModel.setSteps(it) },
+                        modifier = Modifier.weight(1f),
+                    )
+                    WaterCard(
+                        totalMl = day?.waterTotalMl ?: 0,
+                        onQuickAdd = onQuickAddWater,
+                        modifier = Modifier.weight(1f),
+                    )
+                }
+            }
+            item {
+                Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                    ScreenTimeCard(
+                        screenTime = day?.screenTime,
+                        onSave = { viewModel.setScreenTime(it) },
+                        modifier = Modifier.weight(1f),
+                    )
+                    Spacer(Modifier.weight(1f))
+                }
+            }
+        }
+    }
+
+    if (showDatePicker) {
+        val initialMillis = LocalDate.parse(dayKey)
+            .atStartOfDay(ZoneOffset.UTC).toInstant().toEpochMilli()
+        val datePickerState = rememberDatePickerState(initialSelectedDateMillis = initialMillis)
+        DatePickerDialog(
+            onDismissRequest = { showDatePicker = false },
+            confirmButton = {
+                TextButton(onClick = {
+                    datePickerState.selectedDateMillis?.let { millis ->
+                        viewModel.goToDate(Instant.ofEpochMilli(millis).atZone(ZoneOffset.UTC).toLocalDate())
+                    }
+                    showDatePicker = false
+                }) { Text("OK") }
+            },
+            dismissButton = {
+                TextButton(onClick = { showDatePicker = false }) { Text("Cancel") }
+            },
+        ) {
+            DatePicker(state = datePickerState)
+        }
+    }
+}
