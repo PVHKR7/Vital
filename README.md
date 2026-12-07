@@ -44,6 +44,26 @@ adb install -r app/build/outputs/apk/debug/app-debug.apk
 adb logcat -s Vital
 ```
 
+## Firebase setup (done once, in the Firebase console)
+
+1. Create a project, then add an Android app with package `com.mavik.vital`.
+2. Add the debug keystore SHA-1:
+   `keytool -list -v -keystore ~/.android/debug.keystore -alias androiddebugkey -storepass android`
+3. Download `google-services.json` into `app/`.
+4. Enable **Authentication → Google**, and copy the **Web client ID** (it is set in
+   `data/auth/GoogleSignInConfig.kt`).
+5. Create **Firestore** in production mode, then publish these rules:
+   ```
+   rules_version = '2';
+   service cloud.firestore {
+     match /databases/{db}/documents {
+       match /users/{uid}/{document=**} {
+         allow read, write: if request.auth != null && request.auth.uid == uid;
+       }
+     }
+   }
+   ```
+
 ## Notes
 
 - `app/google-services.json` and `local.properties` are git-ignored (never committed).
