@@ -1,0 +1,295 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Vital — design preview</title>
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Manrope:wght@400;500;600;700&family=Newsreader:ital,opsz,wght@0,6..72,400;0,6..72,500;1,6..72,400&display=swap" rel="stylesheet">
+<link href="https://fonts.googleapis.com/css2?family=Material+Symbols+Rounded:opsz,wght,FILL,GRAD@20..48,400,0..1,0" rel="stylesheet">
+<style>
+  .light {
+    --bg:#F6F1E7; --surface:#FFFCF5; --sunken:#EEE7DA; --hairline:#E3DACA;
+    --ink:#2A251F; --ink2:#6A6155; --ink3:#7F7566;
+    --primary:#2F5D45; --onPrimary:#FFFCF5; --primaryTint:#E1EADB;
+    --weight:#9C5233; --weightT:#F3E2D6; --heart:#A23E4C; --heartT:#F4DEDF;
+    --steps:#457040; --stepsT:#E2EBD9; --water:#2F6F82; --waterT:#DCEAEC;
+    --sleep:#53568A; --sleepT:#E3E3F0; --screen:#87631A; --screenT:#F2E7CC;
+    --mood:#83507A; --moodT:#EFE0EA; --workout:#5E6E2E; --workoutT:#E8EBD3;
+    --sleepOnFg:#FFFCF5;
+  }
+  .dark {
+    --bg:#1A1815; --surface:#24211D; --sunken:#14120F; --hairline:#36322C;
+    --ink:#EEE7DA; --ink2:#B3A999; --ink3:#8C8273;
+    --primary:#8DBF9C; --onPrimary:#1A1815; --primaryTint:#23332A;
+    --weight:#E0A080; --weightT:#3A2A21; --heart:#E38C97; --heartT:#3A2427;
+    --steps:#9CC58F; --stepsT:#263322; --water:#86C0CF; --waterT:#1F3237;
+    --sleep:#A9ACDD; --sleepT:#2A2A3D; --screen:#DDB869; --screenT:#3A311C;
+    --mood:#D29CC6; --moodT:#352533; --workout:#B9C77F; --workoutT:#2E3220;
+    --sleepOnFg:#EEE7DA;
+  }
+  * { box-sizing:border-box; margin:0; }
+  body { background:#D9D2C4; font-family:Manrope, system-ui, sans-serif; color:#2A251F; padding:40px 24px 64px; }
+  .page { max-width:1180px; margin:0 auto; }
+  .page > h1 { font-family:Newsreader, serif; font-weight:500; font-size:36px; }
+  .page > p.lead { color:#6A6155; margin:6px 0 32px; font-size:15px; }
+  .phones { display:flex; gap:40px; flex-wrap:wrap; justify-content:center; }
+  .phone { width:392px; border-radius:44px; padding:12px; background:#2A251F; }
+  .screen { background:var(--bg); color:var(--ink); border-radius:34px; overflow:hidden; height:850px; display:flex; flex-direction:column; }
+  .scroll { flex:1; overflow-y:auto; padding:18px 20px 24px; scrollbar-width:none; }
+  .status { display:flex; justify-content:space-between; font-size:13px; font-weight:600; padding:12px 26px 0; color:var(--ink); }
+  .ms { font-family:'Material Symbols Rounded'; font-weight:400; font-style:normal; font-size:20px; line-height:1; display:inline-block; font-variation-settings:'FILL' 0,'wght' 400,'opsz' 20; }
+  .num { font-variant-numeric:tabular-nums; font-feature-settings:'tnum'; }
+
+  .datehead { display:flex; justify-content:space-between; align-items:flex-end; margin:10px 0 18px; }
+  .datehead .kicker { font-size:13px; font-weight:500; color:var(--ink3); }
+  .datehead h2 { font-family:Newsreader, serif; font-weight:500; font-size:32px; line-height:38px; letter-spacing:-0.2px; }
+  .daynav { display:flex; gap:4px; }
+  .iconbtn { width:40px; height:40px; border-radius:20px; border:1px solid var(--hairline); background:var(--surface); display:grid; place-items:center; color:var(--ink2); }
+
+  .card { background:var(--surface); border:1px solid var(--hairline); border-radius:20px; padding:16px; }
+  .stack > * + * { margin-top:12px; }
+  .grid2 { display:grid; grid-template-columns:1fr 1fr; gap:12px; }
+  .head { display:flex; align-items:center; gap:10px; color:var(--ink2); font-size:13px; font-weight:500; }
+  .head .chev { margin-left:auto; color:var(--ink3); font-size:18px; }
+  .ic { width:32px; height:32px; border-radius:10px; display:grid; place-items:center; }
+  .value { margin-top:14px; display:flex; align-items:baseline; gap:4px; }
+  .value b { font-size:28px; line-height:32px; font-weight:600; letter-spacing:-0.3px; }
+  .unit { font-size:12px; font-weight:500; color:var(--ink3); }
+  .bar { height:4px; border-radius:2px; background:var(--sunken); margin-top:12px; overflow:hidden; }
+  .bar i { display:block; height:100%; border-radius:2px; }
+  .meta { margin-top:8px; font-size:12px; font-weight:500; color:var(--ink3); }
+
+  .sleep { display:flex; align-items:center; gap:12px; padding:14px 16px; min-height:72px; }
+  .sleep.on { background:var(--sleep); border-color:transparent; color:var(--sleepOnFg); }
+  .sleep .t1 { font-size:13px; font-weight:500; opacity:.8; }
+  .sleep .t2 { font-size:22px; font-weight:600; white-space:nowrap; }
+  .switch { margin-left:auto; width:52px; height:32px; border-radius:16px; background:var(--sunken); position:relative; border:1px solid var(--hairline); }
+  .switch::after { content:''; position:absolute; top:3px; left:3px; width:24px; height:24px; border-radius:12px; background:var(--ink3); }
+  .sleep.on .switch { background:rgba(255,252,245,.25); border-color:transparent; }
+  .sleep.on .switch::after { left:23px; background:var(--sleepOnFg); }
+
+  .split { display:grid; grid-template-columns:1fr 1px 1fr; gap:14px; margin-top:14px; }
+  .split .rule { background:var(--hairline); }
+  .split .lbl { font-size:12px; font-weight:500; color:var(--ink3); }
+  .split b { font-size:24px; font-weight:600; display:inline-block; margin-top:2px; }
+  .chip { display:inline-flex; align-items:center; gap:4px; height:24px; padding:0 10px; border-radius:12px; font-size:12px; font-weight:600; margin-top:8px; white-space:nowrap; }
+  .addbtn { margin-top:8px; font-size:13px; font-weight:600; }
+
+  .pills { display:flex; gap:6px; margin-top:12px; }
+  .pill { height:32px; padding:0 12px; border-radius:16px; font-size:12px; font-weight:600; display:inline-flex; align-items:center; }
+
+  .scale { margin-top:10px; }
+  .scale .row { display:flex; align-items:center; gap:12px; }
+  .scale .row + .row { margin-top:12px; }
+  .scale .name { width:52px; font-size:13px; font-weight:500; color:var(--ink2); }
+  .seg { flex:1; display:grid; grid-template-columns:repeat(5,1fr); gap:4px; }
+  .seg i { height:10px; border-radius:5px; background:var(--sunken); }
+  .scale .word { width:44px; text-align:right; font-size:12px; font-weight:600; }
+
+  .check { display:flex; align-items:center; gap:12px; height:48px; font-size:15px; }
+  .check + .check { border-top:1px solid var(--hairline); }
+  .box { width:24px; height:24px; border-radius:12px; border:1.5px solid var(--ink3); display:grid; place-items:center; }
+  .box.on { background:var(--primary); border-color:var(--primary); color:var(--onPrimary); }
+  .check .streak { margin-left:auto; font-size:12px; font-weight:500; color:var(--ink3); }
+
+  .nav { display:flex; justify-content:space-around; background:var(--surface); border-top:1px solid var(--hairline); padding:10px 8px 18px; }
+  .nav a { display:flex; flex-direction:column; align-items:center; gap:4px; font-size:12px; font-weight:600; color:var(--ink3); text-decoration:none; }
+  .nav a .pillicon { width:56px; height:30px; border-radius:15px; display:grid; place-items:center; }
+  .nav a.sel { color:var(--primary); }
+  .nav a.sel .pillicon { background:var(--primaryTint); }
+
+  .chart svg { display:block; width:100%; height:120px; margin-top:12px; }
+  .segctl { display:flex; background:var(--sunken); border-radius:12px; padding:3px; margin-top:12px; }
+  .segctl span { flex:1; text-align:center; font-size:12px; font-weight:600; padding:6px 0; border-radius:9px; color:var(--ink2); }
+  .segctl span.sel { background:var(--surface); color:var(--ink); }
+
+  section.tokens { margin-top:56px; }
+  section.tokens h3 { font-family:Newsreader, serif; font-weight:500; font-size:24px; margin-bottom:14px; }
+  .sw { display:grid; grid-template-columns:repeat(auto-fill,minmax(130px,1fr)); gap:12px; }
+  .sw div { border-radius:14px; overflow:hidden; background:#FFFCF5; border:1px solid #E3DACA; font-size:12px; }
+  .sw div i { display:block; height:56px; }
+  .sw div p { padding:8px 10px; line-height:1.4; }
+  .sw div p b { display:block; font-weight:600; }
+  .type { background:#FFFCF5; border:1px solid #E3DACA; border-radius:20px; padding:24px; display:grid; gap:10px; }
+</style>
+</head>
+<body>
+<div class="page">
+  <h1>Vital — design base</h1>
+  <p class="lead">Today screen in light and dark mode, plus the palette and type scale from DESIGN.md.</p>
+
+  <div class="phones">
+    <!-- LIGHT -->
+    <div class="phone"><div class="screen light">
+      <div class="status"><span class="num">7:42</span><span>● ● ▮</span></div>
+      <div class="scroll stack" id="today-light"></div>
+      <div class="nav">
+        <a class="sel"><span class="pillicon"><span class="ms">today</span></span>Today</a>
+        <a><span class="pillicon"><span class="ms">calendar_month</span></span>History</a>
+        <a><span class="pillicon"><span class="ms">monitoring</span></span>Insights</a>
+        <a><span class="pillicon"><span class="ms">settings</span></span>Settings</a>
+      </div>
+    </div></div>
+
+    <!-- DARK -->
+    <div class="phone"><div class="screen dark">
+      <div class="status"><span class="num">23:14</span><span>● ● ▮</span></div>
+      <div class="scroll stack" id="today-dark"></div>
+      <div class="nav">
+        <a class="sel"><span class="pillicon"><span class="ms">today</span></span>Today</a>
+        <a><span class="pillicon"><span class="ms">calendar_month</span></span>History</a>
+        <a><span class="pillicon"><span class="ms">monitoring</span></span>Insights</a>
+        <a><span class="pillicon"><span class="ms">settings</span></span>Settings</a>
+      </div>
+    </div></div>
+  </div>
+
+  <section class="tokens">
+    <h3>Base and brand</h3>
+    <div class="sw">
+      <div><i style="background:#F6F1E7"></i><p><b>bg</b>#F6F1E7 · #1A1815</p></div>
+      <div><i style="background:#FFFCF5"></i><p><b>surface</b>#FFFCF5 · #24211D</p></div>
+      <div><i style="background:#EEE7DA"></i><p><b>surfaceSunken</b>#EEE7DA · #14120F</p></div>
+      <div><i style="background:#E3DACA"></i><p><b>hairline</b>#E3DACA · #36322C</p></div>
+      <div><i style="background:#2A251F"></i><p><b>ink</b>#2A251F · #EEE7DA</p></div>
+      <div><i style="background:#6A6155"></i><p><b>ink2</b>#6A6155 · #B3A999</p></div>
+      <div><i style="background:#2F5D45"></i><p><b>primary</b>#2F5D45 · #8DBF9C</p></div>
+      <div><i style="background:#E1EADB"></i><p><b>primaryTint</b>#E1EADB · #23332A</p></div>
+    </div>
+    <h3 style="margin-top:28px">Metric colours</h3>
+    <div class="sw">
+      <div><i style="background:#9C5233"></i><p><b>Weight · Clay</b>#9C5233</p></div>
+      <div><i style="background:#A23E4C"></i><p><b>BP · Brick rose</b>#A23E4C</p></div>
+      <div><i style="background:#457040"></i><p><b>Steps · Leaf</b>#457040</p></div>
+      <div><i style="background:#2F6F82"></i><p><b>Water · Lake</b>#2F6F82</p></div>
+      <div><i style="background:#53568A"></i><p><b>Sleep · Dusk</b>#53568A</p></div>
+      <div><i style="background:#87631A"></i><p><b>Screen · Ochre</b>#87631A</p></div>
+      <div><i style="background:#83507A"></i><p><b>Mood · Plum</b>#83507A</p></div>
+      <div><i style="background:#5E6E2E"></i><p><b>Workout · Moss</b>#5E6E2E</p></div>
+    </div>
+    <h3 style="margin-top:28px">Type</h3>
+    <div class="type">
+      <div style="font-family:Newsreader;font-weight:500;font-size:32px">Monday, 7 December <span style="font-family:Manrope;font-size:12px;color:#7F7566;font-weight:500">display · Newsreader 32</span></div>
+      <div style="font-family:Newsreader;font-weight:500;font-size:24px">Insights <span style="font-family:Manrope;font-size:12px;color:#7F7566;font-weight:500">title · Newsreader 24</span></div>
+      <div class="num" style="font-size:40px;font-weight:600">72.4<span style="font-size:14px;color:#7F7566;font-weight:500"> kg</span> <span style="font-size:12px;color:#7F7566;font-weight:500">numberXL · Manrope 40 tnum</span></div>
+      <div style="font-size:16px;font-weight:600">Morning reading <span style="font-size:12px;color:#7F7566;font-weight:500">heading · Manrope 16</span></div>
+      <div style="font-size:15px">Took two readings a minute apart, seated. <span style="font-size:12px;color:#7F7566;font-weight:500">body · Manrope 15</span></div>
+      <div style="font-family:Newsreader;font-size:17px;line-height:26px">Slept well, the walk after lunch helped. <span style="font-family:Manrope;font-size:12px;color:#7F7566;font-weight:500">journal · Newsreader 17</span></div>
+    </div>
+  </section>
+</div>
+
+<template id="today">
+  <div class="datehead">
+    <div><div class="kicker">Today</div><h2>Monday, 7 Dec</h2></div>
+    <div class="daynav"><span class="iconbtn"><span class="ms">chevron_left</span></span><span class="iconbtn"><span class="ms">calendar_today</span></span></div>
+  </div>
+
+  <div class="card sleep">
+    <span class="ic" style="background:var(--sleepT);color:var(--sleep)"><span class="ms">bedtime</span></span>
+    <div><div class="t1">Last night</div><div class="t2 num">7 h 20 m</div></div>
+    <span class="chip" style="background:var(--sleepT);color:var(--sleep);margin:0 0 0 auto">Quality 4/5</span>
+    <span class="switch" style="margin-left:10px"></span>
+  </div>
+
+  <div class="card">
+    <div class="head"><span class="ic" style="background:var(--weightT);color:var(--weight)"><span class="ms">monitor_weight</span></span>Weight<span class="ms chev">chevron_right</span></div>
+    <div class="split">
+      <div><div class="lbl">Morning · 6:58</div><b class="num">72.4</b> <span class="unit">kg</span></div>
+      <div class="rule"></div>
+      <div><div class="lbl">Night</div><b class="num" style="color:var(--ink3)">—</b><div class="addbtn" style="color:var(--weight)">Add</div></div>
+    </div>
+  </div>
+
+  <div class="card">
+    <div class="head"><span class="ic" style="background:var(--heartT);color:var(--heart)"><span class="ms">favorite</span></span>Blood pressure<span class="ms chev">chevron_right</span></div>
+    <div class="split">
+      <div><div class="lbl">Morning · 7:05</div><b class="num">118/76</b> <span class="unit">mmHg</span><div class="unit num" style="margin-top:2px">Pulse 64 bpm · avg of 2</div><span class="chip" style="background:var(--stepsT);color:var(--steps)">Normal</span></div>
+      <div class="rule"></div>
+      <div><div class="lbl">Evening</div><b class="num" style="color:var(--ink3)">—</b><div class="addbtn" style="color:var(--heart)">Add</div></div>
+    </div>
+  </div>
+
+  <div class="grid2">
+    <div class="card">
+      <div class="head"><span class="ic" style="background:var(--stepsT);color:var(--steps)"><span class="ms">footprint</span></span>Steps</div>
+      <div class="value"><b class="num">8,432</b></div><div class="unit num">of 10,000</div>
+      <div class="bar"><i style="width:84%;background:var(--steps)"></i></div>
+      <div class="meta">Health Connect · 9:41</div>
+    </div>
+    <div class="card">
+      <div class="head"><span class="ic" style="background:var(--waterT);color:var(--water)"><span class="ms">water_drop</span></span>Water</div>
+      <div class="value"><b class="num">1.75</b><span class="unit">L</span></div><div class="unit num">of 3 L</div>
+      <div class="bar"><i style="width:58%;background:var(--water)"></i></div>
+      <div class="pills"><span class="pill" style="background:var(--waterT);color:var(--water)">+250</span><span class="pill" style="background:var(--waterT);color:var(--water)">+500</span></div>
+    </div>
+    <div class="card">
+      <div class="head"><span class="ic" style="background:var(--screenT);color:var(--screen)"><span class="ms">smartphone</span></span>Screen time</div>
+      <div class="value"><b class="num">2 h 14 m</b></div><div class="unit">limit 3 h</div>
+      <div class="bar"><i style="width:74%;background:var(--screen)"></i></div>
+      <div class="meta">Usage access · 9:40</div>
+    </div>
+    <div class="card">
+      <div class="head"><span class="ic" style="background:var(--workoutT);color:var(--workout)"><span class="ms">fitness_center</span></span>Workout</div>
+      <div class="value"><b class="num">35</b><span class="unit">min</span></div><div class="unit">Run · effort 7</div>
+      <div class="bar"><i style="width:100%;background:var(--workout)"></i></div>
+      <div class="meta">+ Add another</div>
+    </div>
+  </div>
+
+  <div class="card">
+    <div class="head"><span class="ic" style="background:var(--moodT);color:var(--mood)"><span class="ms">sentiment_calm</span></span>How you feel<span class="ms chev">chevron_right</span></div>
+    <div class="scale">
+      <div class="row"><span class="name">Mood</span><span class="seg"><i style="background:var(--mood)"></i><i style="background:var(--mood)"></i><i style="background:var(--mood)"></i><i style="background:var(--mood)"></i><i></i></span><span class="word" style="color:var(--mood)">Good</span></div>
+      <div class="row"><span class="name">Energy</span><span class="seg"><i style="background:var(--mood)"></i><i style="background:var(--mood)"></i><i style="background:var(--mood)"></i><i></i><i></i></span><span class="word" style="color:var(--mood)">Okay</span></div>
+      <div class="row"><span class="name">Stress</span><span class="seg"><i style="background:var(--mood)"></i><i style="background:var(--mood)"></i><i></i><i></i><i></i></span><span class="word" style="color:var(--mood)">Mild</span></div>
+    </div>
+  </div>
+
+  <div class="card">
+    <div class="head"><span class="ic" style="background:var(--primaryTint);color:var(--primary)"><span class="ms">check_circle</span></span>Habits · 2 of 3<span class="ms chev">chevron_right</span></div>
+    <div style="margin-top:6px">
+      <div class="check"><span class="box on"><span class="ms" style="font-size:16px">check</span></span>Meditation<span class="streak num">12 days</span></div>
+      <div class="check"><span class="box on"><span class="ms" style="font-size:16px">check</span></span>Read 20 pages<span class="streak num">5 days</span></div>
+      <div class="check"><span class="box"></span>No sugar<span class="streak">—</span></div>
+    </div>
+  </div>
+
+  <div class="card chart">
+    <div class="head"><span class="ic" style="background:var(--weightT);color:var(--weight)"><span class="ms">monitor_weight</span></span>Morning weight · 30 days</div>
+    <div class="segctl"><span>7D</span><span class="sel">30D</span><span>90D</span><span>1Y</span><span>All</span></div>
+    <svg viewBox="0 0 320 120" preserveAspectRatio="none">
+      <line x1="0" y1="30" x2="320" y2="30" stroke="var(--hairline)"/>
+      <line x1="0" y1="70" x2="320" y2="70" stroke="var(--hairline)"/>
+      <line x1="0" y1="110" x2="320" y2="110" stroke="var(--hairline)"/>
+      <line x1="0" y1="88" x2="320" y2="88" stroke="var(--ink3)" stroke-dasharray="4 4"/>
+      <path d="M0,40 L22,36 L44,44 L66,38 L88,46 L110,50 L132,45 L154,54 L176,52 L198,58 L220,55 L242,62 L264,60 L286,66 L308,64 L320,68 L320,110 L0,110 Z" fill="var(--weightT)" opacity=".6"/>
+      <path d="M0,40 L22,36 L44,44 L66,38 L88,46 L110,50 L132,45 L154,54 L176,52 L198,58 L220,55 L242,62 L264,60 L286,66 L308,64 L320,68" fill="none" stroke="var(--weight)" stroke-width="2" stroke-linejoin="round"/>
+      <path d="M0,40 L66,40 L132,46 L198,54 L264,60 L320,66" fill="none" stroke="var(--ink2)" stroke-width="1.5" stroke-dasharray="5 4"/>
+      <circle cx="320" cy="68" r="4" fill="var(--weight)" stroke="var(--surface)" stroke-width="2"/>
+    </svg>
+    <div class="meta num" style="display:flex;justify-content:space-between"><span>8 Nov</span><span>Goal 70 kg</span><span>7 Dec</span></div>
+  </div>
+
+  <div class="card">
+    <div class="head"><span class="ic" style="background:var(--primaryTint);color:var(--primary)"><span class="ms">edit_note</span></span>Journal</div>
+    <p style="font-family:Newsreader,serif;font-size:17px;line-height:26px;margin-top:10px">Slept well, the walk after lunch helped. Keep the phone out of the bedroom.</p>
+  </div>
+</template>
+
+<script>
+  const t = document.getElementById('today');
+  document.getElementById('today-light').append(t.content.cloneNode(true));
+  const dark = document.getElementById('today-dark');
+  dark.append(t.content.cloneNode(true));
+  // Dark phone shows the "sleeping" state of the toggle at night.
+  const s = dark.querySelector('.sleep');
+  s.classList.add('on');
+  s.innerHTML = `<span class="ic" style="background:rgba(255,252,245,.12);color:var(--sleepOnFg)"><span class="ms">bedtime</span></span>
+    <div><div class="t1">Sleeping since 22:51</div><div class="t2 num">0 h 23 m</div></div><span class="switch"></span>`;
+  s.style.background = '#3D3F66';
+  dark.querySelector('.kicker').textContent = 'Tonight';
+</script>
+</body>
+</html>

@@ -1,0 +1,28 @@
+# Gradle
+.gradle/
+build/
+**/build/
+
+# Android SDK / local machine config
+local.properties
+
+# Firebase / secrets (never commit)
+app/google-services.json
+
+# Build outputs
+*.apk
+*.aab
+
+# IDE
+.idea/
+*.iml
+.vscode/
+
+# OS
+.DS_Store
+
+# Logs
+*.log
+captures/
+.externalNativeBuild/
+.cxx/
