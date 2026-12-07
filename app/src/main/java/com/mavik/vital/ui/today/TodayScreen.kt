@@ -34,6 +34,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.viewmodel.compose.viewModel
 import com.mavik.vital.data.AppContainer
+import com.mavik.vital.ui.sleep.SleepSection
 import com.mavik.vital.ui.theme.LocalVitalColors
 import com.mavik.vital.ui.theme.VitalTypography
 import com.mavik.vital.ui.today.components.BpCard
@@ -56,6 +57,9 @@ fun TodayScreen(uid: String, container: AppContainer) {
     val viewModel: TodayViewModel = viewModel(key = uid, factory = TodayViewModel.factory(uid, container))
     val dayKey by viewModel.dayKey.collectAsState()
     val day by viewModel.dayData.collectAsState()
+    val openSleep by viewModel.openSleep.collectAsState()
+    val sleepSessions by viewModel.sleepSessions.collectAsState()
+    val pendingQuality by viewModel.pendingQuality.collectAsState()
     val colors = LocalVitalColors.current
 
     val snackbarHostState = remember { SnackbarHostState() }
@@ -104,6 +108,19 @@ fun TodayScreen(uid: String, container: AppContainer) {
                     onPrevious = viewModel::previousDay,
                     onNext = viewModel::nextDay,
                     onPickDate = { showDatePicker = true },
+                )
+            }
+            item {
+                SleepSection(
+                    date = LocalDate.parse(dayKey),
+                    openSession = openSleep,
+                    sessions = sleepSessions,
+                    pendingQuality = pendingQuality,
+                    onSetSleeping = viewModel::setSleeping,
+                    onRate = viewModel::rateSleep,
+                    onSkipQuality = viewModel::skipSleepQuality,
+                    onEdit = viewModel::editSleep,
+                    onAdd = viewModel::addSleep,
                 )
             }
             item {
