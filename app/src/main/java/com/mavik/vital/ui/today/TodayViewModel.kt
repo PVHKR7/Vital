@@ -1,5 +1,6 @@
 package com.mavik.vital.ui.today
 
+import android.util.Log
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.ViewModelProvider
 import androidx.lifecycle.viewModelScope
@@ -9,6 +10,7 @@ import com.google.firebase.Timestamp
 import com.mavik.vital.data.AppContainer
 import com.mavik.vital.data.days.DayData
 import com.mavik.vital.data.days.DayRepository
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
@@ -47,32 +49,44 @@ class TodayViewModel(
     }
 
     fun setWeight(session: String, kg: Double) {
-        viewModelScope.launch { dayRepository.setWeight(uid, _dayKey.value, session, kg) }
+        write { dayRepository.setWeight(uid, _dayKey.value, session, kg) }
     }
 
     fun addBpReading(session: String, sys: Int, dia: Int, pulse: Int) {
-        viewModelScope.launch { dayRepository.addBpReading(uid, _dayKey.value, session, sys, dia, pulse) }
+        write { dayRepository.addBpReading(uid, _dayKey.value, session, sys, dia, pulse) }
     }
 
     fun setSteps(count: Int) {
-        viewModelScope.launch { dayRepository.setSteps(uid, _dayKey.value, count) }
+        write { dayRepository.setSteps(uid, _dayKey.value, count) }
     }
 
     fun setScreenTime(minutes: Int) {
-        viewModelScope.launch { dayRepository.setScreenTime(uid, _dayKey.value, minutes) }
+        write { dayRepository.setScreenTime(uid, _dayKey.value, minutes) }
     }
 
     fun addWater(ml: Int) {
         val at = Timestamp.now()
         pendingWaterMl = ml
         pendingWaterAt = at
-        viewModelScope.launch { dayRepository.addWater(uid, _dayKey.value, ml, at) }
+        write { dayRepository.addWater(uid, _dayKey.value, ml, at) }
     }
 
     fun undoLastWater() {
         val at = pendingWaterAt ?: return
-        viewModelScope.launch { dayRepository.removeWater(uid, _dayKey.value, pendingWaterMl, at) }
+        write { dayRepository.removeWater(uid, _dayKey.value, pendingWaterMl, at) }
         pendingWaterAt = null
+    }
+
+    private fun write(block: suspend () -> Unit) {
+        viewModelScope.launch {
+            try {
+                block()
+            } catch (e: CancellationException) {
+                throw e
+            } catch (e: Exception) {
+                Log.e("Vital", "Day write failed", e)
+            }
+        }
     }
 
     companion object {
