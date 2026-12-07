@@ -26,3 +26,4 @@ app/google-services.json
 captures/
 .externalNativeBuild/
 .cxx/
+.cursor/

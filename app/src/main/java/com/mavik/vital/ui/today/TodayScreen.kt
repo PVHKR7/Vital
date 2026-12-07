@@ -1,18 +1,21 @@
 package com.mavik.vital.ui.today
 
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.IntrinsicSize
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.DatePicker
 import androidx.compose.material3.DatePickerDialog
 import androidx.compose.material3.ExperimentalMaterial3Api
-import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Scaffold
+import androidx.compose.material3.Snackbar
 import androidx.compose.material3.SnackbarDuration
 import androidx.compose.material3.SnackbarHost
 import androidx.compose.material3.SnackbarHostState
@@ -31,6 +34,8 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.viewmodel.compose.viewModel
 import com.mavik.vital.data.AppContainer
+import com.mavik.vital.ui.theme.LocalVitalColors
+import com.mavik.vital.ui.theme.VitalTypography
 import com.mavik.vital.ui.today.components.BpCard
 import com.mavik.vital.ui.today.components.DateHeader
 import com.mavik.vital.ui.today.components.ScreenTimeCard
@@ -38,9 +43,12 @@ import com.mavik.vital.ui.today.components.StepsCard
 import com.mavik.vital.ui.today.components.WaterCard
 import com.mavik.vital.ui.today.components.WeightCard
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.withTimeoutOrNull
 import java.time.Instant
 import java.time.LocalDate
 import java.time.ZoneOffset
+
+private const val UNDO_WINDOW_MS = 4_000L
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -48,6 +56,7 @@ fun TodayScreen(uid: String, container: AppContainer) {
     val viewModel: TodayViewModel = viewModel(key = uid, factory = TodayViewModel.factory(uid, container))
     val dayKey by viewModel.dayKey.collectAsState()
     val day by viewModel.dayData.collectAsState()
+    val colors = LocalVitalColors.current
 
     val snackbarHostState = remember { SnackbarHostState() }
     val scope = rememberCoroutineScope()
@@ -56,25 +65,37 @@ fun TodayScreen(uid: String, container: AppContainer) {
     val onQuickAddWater: (Int) -> Unit = { ml ->
         viewModel.addWater(ml)
         scope.launch {
-            val result = snackbarHostState.showSnackbar(
-                message = "Added $ml ml",
-                actionLabel = "Undo",
-                duration = SnackbarDuration.Short,
-            )
+            snackbarHostState.currentSnackbarData?.dismiss()
+            val result = withTimeoutOrNull(UNDO_WINDOW_MS) {
+                snackbarHostState.showSnackbar(
+                    message = "Added $ml ml",
+                    actionLabel = "Undo",
+                    duration = SnackbarDuration.Indefinite,
+                )
+            }
             if (result == SnackbarResult.ActionPerformed) viewModel.undoLastWater()
         }
     }
 
     Scaffold(
-        containerColor = MaterialTheme.colorScheme.background,
-        snackbarHost = { SnackbarHost(snackbarHostState) },
+        containerColor = colors.bg,
+        snackbarHost = {
+            SnackbarHost(snackbarHostState) { data ->
+                Snackbar(
+                    snackbarData = data,
+                    shape = RoundedCornerShape(14.dp),
+                    containerColor = colors.ink,
+                    contentColor = colors.surface,
+                    actionColor = colors.surface,
+                )
+            }
+        },
     ) { padding ->
         LazyColumn(
             modifier = Modifier
                 .fillMaxSize()
-                .padding(padding)
-                .padding(horizontal = 20.dp),
-            contentPadding = PaddingValues(vertical = 12.dp),
+                .padding(padding),
+            contentPadding = PaddingValues(start = 20.dp, end = 20.dp, top = 8.dp, bottom = 24.dp),
             verticalArrangement = Arrangement.spacedBy(12.dp),
         ) {
             item {
@@ -101,28 +122,28 @@ fun TodayScreen(uid: String, container: AppContainer) {
                 )
             }
             item {
-                Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                Row(
+                    modifier = Modifier.fillMaxWidth().height(IntrinsicSize.Min),
+                    horizontalArrangement = Arrangement.spacedBy(12.dp),
+                ) {
                     StepsCard(
                         steps = day?.steps,
                         onSave = { viewModel.setSteps(it) },
-                        modifier = Modifier.weight(1f),
+                        modifier = Modifier.weight(1f).fillMaxHeight(),
                     )
-                    WaterCard(
-                        totalMl = day?.waterTotalMl ?: 0,
-                        onQuickAdd = onQuickAddWater,
-                        modifier = Modifier.weight(1f),
+                    ScreenTimeCard(
+                        screenTime = day?.screenTime,
+                        onSave = { viewModel.setScreenTime(it) },
+                        modifier = Modifier.weight(1f).fillMaxHeight(),
                     )
                 }
             }
             item {
-                Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-                    ScreenTimeCard(
-                        screenTime = day?.screenTime,
-                        onSave = { viewModel.setScreenTime(it) },
-                        modifier = Modifier.weight(1f),
-                    )
-                    Spacer(Modifier.weight(1f))
-                }
+                WaterCard(
+                    totalMl = day?.waterTotalMl ?: 0,
+                    log = day?.waterLog.orEmpty(),
+                    onQuickAdd = onQuickAddWater,
+                )
             }
         }
     }
@@ -139,10 +160,10 @@ fun TodayScreen(uid: String, container: AppContainer) {
                         viewModel.goToDate(Instant.ofEpochMilli(millis).atZone(ZoneOffset.UTC).toLocalDate())
                     }
                     showDatePicker = false
-                }) { Text("OK") }
+                }) { Text("OK", style = VitalTypography.label) }
             },
             dismissButton = {
-                TextButton(onClick = { showDatePicker = false }) { Text("Cancel") }
+                TextButton(onClick = { showDatePicker = false }) { Text("Cancel", style = VitalTypography.label) }
             },
         ) {
             DatePicker(state = datePickerState)

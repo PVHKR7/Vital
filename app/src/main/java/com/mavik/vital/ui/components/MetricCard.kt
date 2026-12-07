@@ -16,11 +16,11 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.outlined.DirectionsWalk
 import androidx.compose.material.icons.outlined.Bedtime
 import androidx.compose.material.icons.outlined.CheckCircle
 import androidx.compose.material.icons.outlined.ChevronRight
-import androidx.compose.material.icons.automirrored.outlined.DirectionsWalk
-import androidx.compose.material.icons.outlined.Favorite
+import androidx.compose.material.icons.outlined.FavoriteBorder
 import androidx.compose.material.icons.outlined.FitnessCenter
 import androidx.compose.material.icons.outlined.MonitorWeight
 import androidx.compose.material.icons.outlined.Mood
@@ -35,14 +35,17 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.text.TextStyle
+import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import com.mavik.vital.ui.theme.LocalMetricColors
+import com.mavik.vital.ui.theme.LocalVitalColors
 import com.mavik.vital.ui.theme.Metric
 import com.mavik.vital.ui.theme.VitalTypography
 
 fun Metric.icon(): ImageVector = when (this) {
     Metric.WEIGHT -> Icons.Outlined.MonitorWeight
-    Metric.BP -> Icons.Outlined.Favorite
+    Metric.BP -> Icons.Outlined.FavoriteBorder
     Metric.STEPS -> Icons.AutoMirrored.Outlined.DirectionsWalk
     Metric.WATER -> Icons.Outlined.WaterDrop
     Metric.SLEEP -> Icons.Outlined.Bedtime
@@ -62,6 +65,7 @@ fun MetricCard(
     label: String,
     modifier: Modifier = Modifier,
     onClick: (() -> Unit)? = null,
+    showChevron: Boolean = onClick != null,
     content: @Composable ColumnScope.() -> Unit,
 ) {
     val metricColors = LocalMetricColors.current
@@ -69,12 +73,16 @@ fun MetricCard(
     val tint = metricColors.tint(metric)
 
     Surface(
-        modifier = modifier.then(if (onClick != null) Modifier.clickable(onClick = onClick) else Modifier),
+        modifier = modifier,
         shape = RoundedCornerShape(20.dp),
         color = MaterialTheme.colorScheme.surface,
         border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant),
     ) {
-        Column(Modifier.padding(16.dp)) {
+        Column(
+            Modifier
+                .then(if (onClick != null) Modifier.clickable(onClick = onClick) else Modifier)
+                .padding(16.dp),
+        ) {
             Row(verticalAlignment = Alignment.CenterVertically) {
                 Box(
                     modifier = Modifier.size(32.dp).background(tint, RoundedCornerShape(10.dp)),
@@ -84,14 +92,66 @@ fun MetricCard(
                 }
                 Spacer(Modifier.width(10.dp))
                 Text(label, style = VitalTypography.label, color = MaterialTheme.colorScheme.onSurfaceVariant)
-                if (onClick != null) {
+                if (showChevron) {
                     Spacer(Modifier.weight(1f))
-                    Icon(Icons.Outlined.ChevronRight, contentDescription = null, tint = MaterialTheme.colorScheme.outline)
+                    Icon(
+                        Icons.Outlined.ChevronRight,
+                        contentDescription = null,
+                        tint = LocalVitalColors.current.ink3,
+                        modifier = Modifier.size(18.dp),
+                    )
                 }
             }
             content()
         }
     }
+}
+
+/** Main number with its unit on the baseline: **72.4** kg. */
+@Composable
+fun MetricValue(
+    value: String,
+    unit: String? = null,
+    style: TextStyle = VitalTypography.numberL,
+) {
+    Row(verticalAlignment = Alignment.Bottom) {
+        Text(
+            value,
+            style = style,
+            color = MaterialTheme.colorScheme.onSurface,
+            modifier = Modifier.alignByBaseline(),
+        )
+        if (unit != null) {
+            Spacer(Modifier.width(4.dp))
+            Text(
+                unit,
+                style = VitalTypography.caption,
+                color = LocalVitalColors.current.ink3,
+                modifier = Modifier.alignByBaseline(),
+            )
+        }
+    }
+}
+
+/** Empty state: "—" in ink3 and an "Add" text in the metric colour. No nagging copy. */
+@Composable
+fun EmptyValue(
+    metric: Metric,
+    style: TextStyle = VitalTypography.numberL,
+) {
+    Text("—", style = style, color = LocalVitalColors.current.ink3)
+    Text(
+        "Add",
+        style = VitalTypography.label.copy(fontWeight = FontWeight.SemiBold),
+        color = LocalMetricColors.current.color(metric),
+        modifier = Modifier.padding(top = 4.dp),
+    )
+}
+
+/** Small secondary line under a value (units, goals, source, timestamps). */
+@Composable
+fun CardCaption(text: String, modifier: Modifier = Modifier) {
+    Text(text, style = VitalTypography.caption, color = LocalVitalColors.current.ink3, modifier = modifier)
 }
 
 /** A thin 4 dp progress bar in the metric colour. */

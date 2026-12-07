@@ -12,6 +12,10 @@ import kotlinx.coroutines.tasks.await
 /**
  * Reads and writes a single day document at users/{uid}/days/{yyyy-MM-dd}.
  * All writes use merge so a day doc only ever contains what was logged.
+ *
+ * With set(merge), dotted keys are literal field names, so nested fields must be
+ * written as nested maps. serverTimestamp() is not allowed inside arrays, so array
+ * entries use the client time (which is also the time the user entered the value).
  */
 class DayRepository(
     private val firestore: FirebaseFirestore,
@@ -30,72 +34,56 @@ class DayRepository(
         awaitClose { registration.remove() }
     }
 
-    suspend fun setWeight(uid: String, dayKey: String, session: String, kg: Double) {
+    private suspend fun merge(uid: String, dayKey: String, fields: Map<String, Any>) {
         dayRef(uid, dayKey).set(
-            mapOf(
-                "date" to dayKey,
-                "weight.$session" to mapOf("kg" to kg, "at" to FieldValue.serverTimestamp()),
-                "updatedAt" to FieldValue.serverTimestamp(),
-            ),
+            mapOf("date" to dayKey, "updatedAt" to FieldValue.serverTimestamp()) + fields,
             SetOptions.merge(),
         ).await()
     }
 
-    suspend fun addBpReading(uid: String, dayKey: String, session: String, sys: Int, dia: Int, pulse: Int) {
-        dayRef(uid, dayKey).set(
-            mapOf(
-                "date" to dayKey,
-                "bp.$session" to FieldValue.arrayUnion(
-                    mapOf("sys" to sys, "dia" to dia, "pulse" to pulse, "at" to FieldValue.serverTimestamp()),
+    suspend fun setWeight(uid: String, dayKey: String, session: String, kg: Double) = merge(
+        uid, dayKey,
+        mapOf("weight" to mapOf(session to mapOf("kg" to kg, "at" to FieldValue.serverTimestamp()))),
+    )
+
+    suspend fun addBpReading(uid: String, dayKey: String, session: String, sys: Int, dia: Int, pulse: Int) = merge(
+        uid, dayKey,
+        mapOf(
+            "bp" to mapOf(
+                session to FieldValue.arrayUnion(
+                    mapOf("sys" to sys, "dia" to dia, "pulse" to pulse, "at" to Timestamp.now()),
                 ),
-                "updatedAt" to FieldValue.serverTimestamp(),
             ),
-            SetOptions.merge(),
-        ).await()
-    }
+        ),
+    )
 
-    suspend fun setSteps(uid: String, dayKey: String, count: Int) {
-        dayRef(uid, dayKey).set(
-            mapOf(
-                "date" to dayKey,
-                "steps" to mapOf("count" to count, "source" to "manual", "updatedAt" to FieldValue.serverTimestamp()),
-                "updatedAt" to FieldValue.serverTimestamp(),
-            ),
-            SetOptions.merge(),
-        ).await()
-    }
+    suspend fun setSteps(uid: String, dayKey: String, count: Int) = merge(
+        uid, dayKey,
+        mapOf("steps" to mapOf("count" to count, "source" to "manual", "updatedAt" to FieldValue.serverTimestamp())),
+    )
 
-    suspend fun setScreenTime(uid: String, dayKey: String, minutes: Int) {
-        dayRef(uid, dayKey).set(
-            mapOf(
-                "date" to dayKey,
-                "screenTime" to mapOf("minutes" to minutes, "source" to "manual", "updatedAt" to FieldValue.serverTimestamp()),
-                "updatedAt" to FieldValue.serverTimestamp(),
-            ),
-            SetOptions.merge(),
-        ).await()
-    }
+    suspend fun setScreenTime(uid: String, dayKey: String, minutes: Int) = merge(
+        uid, dayKey,
+        mapOf("screenTime" to mapOf("minutes" to minutes, "source" to "manual", "updatedAt" to FieldValue.serverTimestamp())),
+    )
 
-    suspend fun addWater(uid: String, dayKey: String, ml: Int, at: Timestamp) {
-        dayRef(uid, dayKey).set(
-            mapOf(
-                "date" to dayKey,
-                "water.totalMl" to FieldValue.increment(ml.toLong()),
-                "water.log" to FieldValue.arrayUnion(mapOf("ml" to ml, "at" to at)),
-                "updatedAt" to FieldValue.serverTimestamp(),
+    suspend fun addWater(uid: String, dayKey: String, ml: Int, at: Timestamp) = merge(
+        uid, dayKey,
+        mapOf(
+            "water" to mapOf(
+                "totalMl" to FieldValue.increment(ml.toLong()),
+                "log" to FieldValue.arrayUnion(mapOf("ml" to ml, "at" to at)),
             ),
-            SetOptions.merge(),
-        ).await()
-    }
+        ),
+    )
 
-    suspend fun removeWater(uid: String, dayKey: String, ml: Int, at: Timestamp) {
-        dayRef(uid, dayKey).set(
-            mapOf(
-                "water.totalMl" to FieldValue.increment(-ml.toLong()),
-                "water.log" to FieldValue.arrayRemove(mapOf("ml" to ml, "at" to at)),
-                "updatedAt" to FieldValue.serverTimestamp(),
+    suspend fun removeWater(uid: String, dayKey: String, ml: Int, at: Timestamp) = merge(
+        uid, dayKey,
+        mapOf(
+            "water" to mapOf(
+                "totalMl" to FieldValue.increment(-ml.toLong()),
+                "log" to FieldValue.arrayRemove(mapOf("ml" to ml, "at" to at)),
             ),
-            SetOptions.merge(),
-        ).await()
-    }
+        ),
+    )
 }
