@@ -2,6 +2,8 @@ package com.mavik.vital.ui.util
 
 import com.google.firebase.Timestamp
 import java.text.NumberFormat
+import java.time.Instant
+import java.time.LocalDate
 import java.time.ZoneId
 import java.time.format.DateTimeFormatter
 import java.time.format.FormatStyle
@@ -38,3 +40,13 @@ fun formatWater(ml: Int): Pair<String, String> {
     }
     return ml.toString() to "ml"
 }
+
+fun formatClock(instant: Instant): String =
+    DateTimeFormatter.ofLocalizedTime(FormatStyle.SHORT)
+        .withLocale(Locale.getDefault())
+        .withZone(ZoneId.systemDefault())
+        .format(instant)
+
+/** "Tue, 8 Dec" */
+fun formatShortDate(date: LocalDate): String =
+    date.format(DateTimeFormatter.ofPattern("EEE, d MMM", Locale.getDefault()))

@@ -116,6 +116,7 @@ data class VitalColors(
     val onPrimary: Color,
     val primaryTint: Color,
     val sleepActive: Color,
+    val onSleepActive: Color,
 )
 
 val VitalLightColors = VitalColors(
@@ -130,6 +131,7 @@ val VitalLightColors = VitalColors(
     onPrimary = OnPrimaryLight,
     primaryTint = PrimaryTintLight,
     sleepActive = SleepActiveLight,
+    onSleepActive = SurfaceLight,
 )
 
 val VitalDarkColors = VitalColors(
@@ -144,4 +146,5 @@ val VitalDarkColors = VitalColors(
     onPrimary = OnPrimaryDark,
     primaryTint = PrimaryTintDark,
     sleepActive = SleepActiveDark,
+    onSleepActive = InkDark,
 )

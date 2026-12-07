@@ -72,6 +72,9 @@ dependencies {
     // Task.await() bridge for Firebase Tasks
     implementation(libs.kotlinx.coroutines.play.services)
 
+    // Local prefs (open sleep session id, pending quality prompt)
+    implementation(libs.androidx.datastore.preferences)
+
     debugImplementation(libs.androidx.ui.tooling)
 
     testImplementation(libs.junit)
