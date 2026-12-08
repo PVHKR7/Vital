@@ -29,7 +29,8 @@ insights, settings + export, body check-ins, AI analysis, smoothness + motion). 
   Health Connect as fallback; the higher number wins and a day's auto count never goes down.
 - Website, Privacy Policy and Terms are published; the app links to them (sign-in line + Settings → Legal).
 - Delete account and data is built (re-authenticates with Google, deletes all `users/{uid}` Firestore
-  collections, local photos/settings, then the Firebase user). Not yet exercised on a real account.
+  collections, local photos/settings, then the Firebase user). Tested on the phone and working.
+- Phone-tested and OK (8 Dec 2026): delete account and data, live step counting, Legal links, sign-in agreement line.
 - Release APK is signed with the **debug keystore** so Google sign-in keeps working (same SHA-1).
 
 ## 4. Problems we hit and how they were fixed
@@ -62,13 +63,11 @@ insights, settings + export, body check-ins, AI analysis, smoothness + motion). 
   just run it again. Everything cloud-side is removed; Firebase Auth is the last thing to go.
 
 ## 5. What to do next (rough priority)
-1. Test on the phone: **Delete account and data** (Settings → Account; use a throwaway Google account, it wipes
-   Firestore + local data + the Firebase user), new legal links, live step counting while walking, sign-in text.
-2. Check the sleep card ("4 sessions, 1 m") and the cut-off date header ("Monday, 7 …") — small known glitches.
-3. **iOS app** — announced on the website as the next update. Same Firebase project and data model.
-4. Optional: custom domain (add in repo Settings → Pages; old github.io links keep redirecting), Play Store
+1. Check the sleep card ("4 sessions, 1 m") and the cut-off date header ("Monday, 7 …") — small known glitches.
+2. **iOS app** — announced on the website as the next update. Same Firebase project and data model.
+3. Optional: custom domain (add in repo Settings → Pages; old github.io links keep redirecting), Play Store
    release (one-time $25 developer fee, own release signing key, health-apps declaration, closed test).
-5. Decide whether the AI key/provider setup should be simplified for other users.
+4. Decide whether the AI key/provider setup should be simplified for other users.
 
 ## 6. Handy commands
 ```bash
