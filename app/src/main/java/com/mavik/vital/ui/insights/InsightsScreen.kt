@@ -24,6 +24,7 @@ import androidx.lifecycle.viewmodel.compose.viewModel
 import com.mavik.vital.data.AppContainer
 import com.mavik.vital.domain.insights.InsightRange
 import com.mavik.vital.ui.components.SegmentedControl
+import com.mavik.vital.ui.components.VitalTextButton
 import com.mavik.vital.ui.theme.LocalMetricColors
 import com.mavik.vital.ui.theme.LocalVitalColors
 import com.mavik.vital.ui.theme.Metric
@@ -33,7 +34,11 @@ import com.mavik.vital.ui.util.formatOneDecimal
 import com.mavik.vital.ui.util.formatWater
 
 @Composable
-fun InsightsScreen(uid: String, container: AppContainer) {
+fun InsightsScreen(
+    uid: String,
+    container: AppContainer,
+    onOpenBody: () -> Unit = {},
+) {
     val viewModel: InsightsViewModel = viewModel(key = uid, factory = InsightsViewModel.factory(uid, container))
     val ui by viewModel.ui.collectAsState()
     val colors = LocalVitalColors.current
@@ -194,11 +199,24 @@ fun InsightsScreen(uid: String, container: AppContainer) {
         }
 
         item {
-            Text(
-                "Body check-ins and AI analysis arrive in a later milestone.",
-                style = VitalTypography.caption,
-                color = colors.ink3,
-            )
+            Surface(
+                shape = RoundedCornerShape(20.dp),
+                color = colors.surface,
+                border = BorderStroke(1.dp, colors.hairline),
+                modifier = Modifier.fillMaxWidth(),
+            ) {
+                Column(Modifier.padding(16.dp)) {
+                    Text("Body", style = VitalTypography.heading, color = colors.ink)
+                    Spacer(Modifier.height(6.dp))
+                    Text(
+                        "Check-in table, left/right balance and per-site trends.",
+                        style = VitalTypography.body,
+                        color = colors.ink2,
+                    )
+                    Spacer(Modifier.height(8.dp))
+                    VitalTextButton("Open body", onClick = onOpenBody)
+                }
+            }
         }
     }
 }

@@ -15,9 +15,13 @@ import com.mavik.vital.data.days.DayRepository
 import com.mavik.vital.data.health.HealthConnectStatus
 import com.mavik.vital.data.health.HealthConnectStepsReader
 import com.mavik.vital.data.metrics.MetricsSync
+import com.mavik.vital.data.measurements.CheckInReminderScheduler
+import com.mavik.vital.data.measurements.MeasurementRepository
 import com.mavik.vital.data.profile.Profile
 import com.mavik.vital.data.profile.ProfileRepository
 import com.mavik.vital.data.sleep.OpenSessionRef
+import com.mavik.vital.domain.body.CheckInDueStatus
+import com.mavik.vital.domain.body.checkInDueStatus
 import com.mavik.vital.data.sleep.SleepController
 import com.mavik.vital.data.sleep.SleepPrefs
 import com.mavik.vital.data.sleep.SleepRepository
@@ -65,6 +69,8 @@ class TodayViewModel(
     private val medicineRepository: ChecklistRepository,
     private val workoutRepository: WorkoutRepository,
     private val profileRepository: ProfileRepository,
+    private val measurementRepository: MeasurementRepository,
+    private val appContext: android.content.Context,
 ) : ViewModel() {
 
     private val _dayKey = MutableStateFlow(LocalDate.now().toString())
@@ -73,6 +79,15 @@ class TodayViewModel(
     val profile: StateFlow<Profile> = profileRepository.observe(uid)
         .catch { Log.e(TAG, "Profile failed", it); emit(Profile()) }
         .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), Profile())
+
+    private val measurements = measurementRepository.observeAll(uid)
+        .catch { Log.e(TAG, "Measurements failed", it); emit(emptyList()) }
+        .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), emptyList())
+
+    val checkInDue: StateFlow<CheckInDueStatus> = combine(profile, measurements) { profile, list ->
+        val last = list.maxByOrNull { it.date }?.date?.let { LocalDate.parse(it) }
+        checkInDueStatus(last, profile.checkInIntervalDays)
+    }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), CheckInDueStatus.FirstDue)
 
     val dayData: StateFlow<DayData?> = _dayKey
         .flatMapLatest { key -> dayRepository.observeDay(uid, key) }
@@ -146,6 +161,17 @@ class TodayViewModel(
             sleepRepository.observeOpenSession(uid)
                 .catch { Log.e(TAG, "Open session sync failed", it) }
                 .collect { sleepController.syncWith(it) }
+        }
+        viewModelScope.launch {
+            combine(profile, measurements) { p, list -> p to list }.collect { (p, list) ->
+                val last = list.maxByOrNull { it.date }?.date?.let { LocalDate.parse(it) }
+                CheckInReminderScheduler.sync(
+                    appContext,
+                    lastCheckInDate = last,
+                    intervalDays = p.checkInIntervalDays,
+                    morningTimeHHmm = p.reminders.morningWeight,
+                )
+            }
         }
         refreshPermissionStatus()
     }
@@ -330,6 +356,8 @@ class TodayViewModel(
                     medicineRepository = container.medicineRepository,
                     workoutRepository = container.workoutRepository,
                     profileRepository = container.profileRepository,
+                    measurementRepository = container.measurementRepository,
+                    appContext = container.appContext,
                 )
             }
         }

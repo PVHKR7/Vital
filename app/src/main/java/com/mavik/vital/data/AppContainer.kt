@@ -8,6 +8,7 @@ import com.mavik.vital.data.checklist.ChecklistRepository
 import com.mavik.vital.data.days.DayRepository
 import com.mavik.vital.data.export.ExportRepository
 import com.mavik.vital.data.health.HealthConnectStepsReader
+import com.mavik.vital.data.measurements.MeasurementRepository
 import com.mavik.vital.data.metrics.MetricsSync
 import com.mavik.vital.data.profile.ProfileRepository
 import com.mavik.vital.data.sleep.SleepController
@@ -31,6 +32,8 @@ class AppContainer(context: Context) {
     val dayRepository: DayRepository by lazy { DayRepository(firestore) }
 
     val profileRepository: ProfileRepository by lazy { ProfileRepository(firestore) }
+
+    val measurementRepository: MeasurementRepository by lazy { MeasurementRepository(firestore) }
 
     val sleepRepository: SleepRepository by lazy { SleepRepository(firestore) }
 
