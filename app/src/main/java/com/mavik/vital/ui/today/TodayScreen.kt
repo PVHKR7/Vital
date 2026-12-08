@@ -1,5 +1,6 @@
 package com.mavik.vital.ui.today
 
+import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.IntrinsicSize
 import androidx.compose.foundation.layout.PaddingValues
@@ -31,7 +32,9 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.unit.dp
+import androidx.lifecycle.compose.LifecycleResumeEffect
 import androidx.lifecycle.viewmodel.compose.viewModel
 import com.mavik.vital.data.AppContainer
 import com.mavik.vital.ui.sleep.SleepSection
@@ -60,11 +63,25 @@ fun TodayScreen(uid: String, container: AppContainer) {
     val openSleep by viewModel.openSleep.collectAsState()
     val sleepSessions by viewModel.sleepSessions.collectAsState()
     val pendingQuality by viewModel.pendingQuality.collectAsState()
+    val stepsAccess by viewModel.stepsAccess.collectAsState()
+    val screenTimeAccess by viewModel.screenTimeAccess.collectAsState()
     val colors = LocalVitalColors.current
+    val context = LocalContext.current
 
     val snackbarHostState = remember { SnackbarHostState() }
     val scope = rememberCoroutineScope()
     var showDatePicker by remember { mutableStateOf(false) }
+
+    val healthConnectPermissionLauncher = rememberLauncherForActivityResult(
+        contract = viewModel.healthConnectPermissionContract(),
+    ) { granted ->
+        viewModel.onHealthConnectPermissionResult(granted)
+    }
+
+    LifecycleResumeEffect(uid) {
+        viewModel.onScreenVisible()
+        onPauseOrDispose { }
+    }
 
     val onQuickAddWater: (Int) -> Unit = { ml ->
         viewModel.addWater(ml)
@@ -145,12 +162,23 @@ fun TodayScreen(uid: String, container: AppContainer) {
                 ) {
                     StepsCard(
                         steps = day?.steps,
+                        access = stepsAccess,
                         onSave = { viewModel.setSteps(it) },
+                        onRequestHealthConnect = {
+                            healthConnectPermissionLauncher.launch(viewModel.healthConnectPermissions)
+                        },
+                        onInstallHealthConnect = {
+                            viewModel.healthConnectInstallIntent()?.let { context.startActivity(it) }
+                        },
                         modifier = Modifier.weight(1f).fillMaxHeight(),
                     )
                     ScreenTimeCard(
                         screenTime = day?.screenTime,
+                        access = screenTimeAccess,
                         onSave = { viewModel.setScreenTime(it) },
+                        onRequestUsageAccess = {
+                            context.startActivity(viewModel.usageAccessSettingsIntent())
+                        },
                         modifier = Modifier.weight(1f).fillMaxHeight(),
                     )
                 }

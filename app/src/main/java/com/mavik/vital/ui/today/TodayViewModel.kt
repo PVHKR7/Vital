@@ -10,11 +10,15 @@ import com.google.firebase.Timestamp
 import com.mavik.vital.data.AppContainer
 import com.mavik.vital.data.days.DayData
 import com.mavik.vital.data.days.DayRepository
+import com.mavik.vital.data.health.HealthConnectStatus
+import com.mavik.vital.data.health.HealthConnectStepsReader
+import com.mavik.vital.data.metrics.MetricsSync
 import com.mavik.vital.data.sleep.OpenSessionRef
 import com.mavik.vital.data.sleep.SleepController
 import com.mavik.vital.data.sleep.SleepPrefs
 import com.mavik.vital.data.sleep.SleepRepository
 import com.mavik.vital.data.sleep.SleepSession
+import com.mavik.vital.data.usage.UsageStatsScreenTimeReader
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -29,6 +33,15 @@ import kotlinx.coroutines.launch
 import java.time.Instant
 import java.time.LocalDate
 
+data class StepsAccess(
+    val status: HealthConnectStatus,
+    val hasPermission: Boolean,
+)
+
+data class ScreenTimeAccess(
+    val hasPermission: Boolean,
+)
+
 @OptIn(ExperimentalCoroutinesApi::class)
 class TodayViewModel(
     private val uid: String,
@@ -36,6 +49,9 @@ class TodayViewModel(
     private val sleepRepository: SleepRepository,
     private val sleepPrefs: SleepPrefs,
     private val sleepController: SleepController,
+    private val metricsSync: MetricsSync,
+    private val stepsReader: HealthConnectStepsReader,
+    private val screenTimeReader: UsageStatsScreenTimeReader,
 ) : ViewModel() {
 
     private val _dayKey = MutableStateFlow(LocalDate.now().toString())
@@ -61,6 +77,19 @@ class TodayViewModel(
         .catch { Log.e(TAG, "Pending quality failed", it); emit(null) }
         .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), null)
 
+    private val _stepsAccess = MutableStateFlow(
+        StepsAccess(stepsReader.status(), hasPermission = false),
+    )
+    val stepsAccess: StateFlow<StepsAccess> = _stepsAccess.asStateFlow()
+
+    private val _screenTimeAccess = MutableStateFlow(ScreenTimeAccess(screenTimeReader.hasPermission()))
+    val screenTimeAccess: StateFlow<ScreenTimeAccess> = _screenTimeAccess.asStateFlow()
+
+    val healthConnectPermissions: Set<String> = stepsReader.permissions
+    fun healthConnectPermissionContract() = stepsReader.permissionContract()
+    fun healthConnectInstallIntent() = stepsReader.installOrUpdateIntent()
+    fun usageAccessSettingsIntent() = screenTimeReader.usageAccessSettingsIntent()
+
     private var pendingWaterMl: Int = 0
     private var pendingWaterAt: Timestamp? = null
 
@@ -70,6 +99,7 @@ class TodayViewModel(
                 .catch { Log.e(TAG, "Open session sync failed", it) }
                 .collect { sleepController.syncWith(it) }
         }
+        refreshPermissionStatus()
     }
 
     fun previousDay() = shift(-1)
@@ -77,10 +107,38 @@ class TodayViewModel(
 
     fun goToDate(date: LocalDate) {
         _dayKey.value = date.toString()
+        refreshAutoMetrics()
     }
 
     private fun shift(days: Long) {
         _dayKey.value = LocalDate.parse(_dayKey.value).plusDays(days).toString()
+        refreshAutoMetrics()
+    }
+
+    /** Re-check Health Connect / Usage Access and pull auto metrics for the selected day. */
+    fun onScreenVisible() {
+        refreshPermissionStatus()
+        refreshAutoMetrics()
+    }
+
+    fun refreshPermissionStatus() {
+        viewModelScope.launch {
+            _stepsAccess.value = StepsAccess(
+                status = stepsReader.status(),
+                hasPermission = stepsReader.hasPermission(),
+            )
+            _screenTimeAccess.value = ScreenTimeAccess(screenTimeReader.hasPermission())
+        }
+    }
+
+    fun refreshAutoMetrics() {
+        val key = _dayKey.value
+        write { metricsSync.refresh(uid, key) }
+    }
+
+    fun onHealthConnectPermissionResult(granted: Set<String>) {
+        refreshPermissionStatus()
+        if (granted.containsAll(healthConnectPermissions)) refreshAutoMetrics()
     }
 
     fun setWeight(session: String, kg: Double) {
@@ -160,6 +218,9 @@ class TodayViewModel(
                     sleepRepository = container.sleepRepository,
                     sleepPrefs = container.sleepPrefs,
                     sleepController = container.sleepController,
+                    metricsSync = container.metricsSync,
+                    stepsReader = container.healthConnectStepsReader,
+                    screenTimeReader = container.usageStatsScreenTimeReader,
                 )
             }
         }
