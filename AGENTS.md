@@ -22,8 +22,9 @@ the milestones in order — each milestone must build and install on the phone b
 | Charts | Vico (Compose charts library) |
 | Reminders / background | WorkManager + notifications |
 | Local prefs | DataStore (Preferences) |
-| AI body analysis | **Claude API** via the official Anthropic Java SDK (`com.anthropic:anthropic-java`, latest version — Kotlin uses the Java SDK). Model **`claude-opus-5-5`**. See §5.6. |
-| Secret storage | Android Keystore (AES-GCM key) + DataStore for the encrypted Claude API key |
+| AI body analysis | **Provider-neutral.** Any endpoint that speaks the **OpenAI Chat Completions** format or the **Anthropic Messages** format, with a user-chosen base URL, model and key. Must be multimodal (text + images). Plain **OkHttp** + **kotlinx.serialization** — no vendor SDKs. See §5.6. |
+| Progress photos | `ActivityResultContracts.TakePicture` / `PickVisualMedia` (no CameraX). Stored **on the device only**. See §2.6. |
+| Secret storage | Android Keystore (AES-GCM key) + DataStore for the encrypted AI API key |
 | Build | Gradle Kotlin DSL + version catalog (`gradle/libs.versions.toml`), Gradle wrapper committed |
 
 - `applicationId` / namespace: `com.mavik.vital`
@@ -113,10 +114,22 @@ attached automatically. A notification reminds on the morning the check-in is du
 ### 2.5 AI body analysis
 
 After a check-in is saved (and at least 2 check-ins exist), the Body screen shows an **"Analyse"** button.
-It sends a compact summary to Claude and shows a short written analysis: where you are losing,
+It sends a compact summary (and, if the user opts in, the progress photos from §2.6) to the AI model the
+user configured, and shows a short written analysis: where you are losing,
 where you are gaining, what is stable, left/right balance, how it lines up with weight, steps, workouts,
-sleep and food since the last check-in, and up to 3 things to focus on next. Runs only when tapped —
-never in the background. Details in §5.6.
+sleep and food since the last check-in, what the photos show (if sent), and up to 3 things to focus on next.
+Runs only when tapped — never in the background. Details in §5.6.
+
+### 2.6 Progress photos (optional, part of the check-in)
+
+- At the end of the check-in flow, an optional step: **Front**, **Side**, **Back** photos (each skippable).
+  Same guidance every time: same spot, same light, same distance, relaxed posture, minimal clothing.
+- Photos are stored **only on the device** in app-private storage: `filesDir/photos/{yyyy-MM-dd}/front.jpg`
+  (`side.jpg`, `back.jpg`), downscaled to max 1280 px on the long edge, JPEG quality 85, EXIF stripped.
+- Photos are **never** written to Firestore, Firebase Storage, the export files, or logs, and are excluded from
+  Android auto-backup (`dataExtractionRules` / `fullBackupContent` exclude `photos/`).
+- Body screen: a small "Compare photos" view — pick two check-in dates, see them side by side per pose.
+- Deleting a photo needs confirmation (it cannot be recovered).
 
 ---
 
@@ -198,12 +211,15 @@ Missing sites are allowed (skip a site in the flow).
 ```json
 {
   "checkInDate": "2026-12-07", "comparedTo": "2026-11-22",
-  "model": "claude-opus-5-5", "createdAt": "<Timestamp>",
+  "provider": "openai_compatible",     // openai_compatible | anthropic_compatible
+  "model": "<model name the user configured>", "photosSent": true, "createdAt": "<Timestamp>",
   "result": { "headline": "...", "losing": [ { "site": "tummy", "changeCm": -1.5, "comment": "..." } ],
               "gaining": [], "stable": [], "balance": [], "weightContext": "...",
+              "photoNotes": "...",      // "" when no photos were sent
               "whatsWorking": [], "focusNext": [], "encouragement": "..." }
 }
 ```
+Never store the base URL or key here.
 
 ### `profile/main`
 ```json
@@ -255,8 +271,8 @@ Bottom navigation: **Today · History · Insights · Settings**
    ~90 days / first check-in, left and right side by side, a small trend line per site, then the latest
    **AI analysis** card with the "Analyse" button and past analyses by date.
 5. **Settings** — goals, height, body goal, check-in interval (15 / 30 days), reminders, manage habits &
-   medicines, Health Connect & Usage Access permission status with buttons to grant, **Claude API key**
-   (add / test / remove), **Export** (JSON + CSV), sign out.
+   medicines, Health Connect & Usage Access permission status with buttons to grant, **AI provider**
+   (API format, base URL, model, key — add / test / remove; see §5.6), **Export** (JSON + CSV), sign out.
 
 UI: follow **`DESIGN.md`** exactly (colours, fonts, components, charts). Material 3 with the Vital palette — **no dynamic colour**. Light and dark mode. Visual reference: `design/preview.html`.
 Data entry must be fast — the core morning routine (weight + BP) should take under 30 seconds.
@@ -303,37 +319,88 @@ Data entry must be fast — the core morning routine (weight + BP) should take u
   flattened columns) using `ActivityResultContracts.CreateDocument` (Storage Access Framework).
 - This is the backup strategy (Firestore scheduled backups need a paid plan).
 
-### 5.6 Claude API (AI body analysis)
+### 5.6 AI analysis — any OpenAI- or Anthropic-compatible provider
 
-**API key handling — the most important part**
-- The developer creates a key in the Claude Console (platform.claude.com) and sets a **monthly spend limit** there.
-- The key is entered in **Settings → Claude API key** (paste field). It is encrypted with an AES-GCM key held
-  in the **Android Keystore** and the ciphertext is stored in DataStore.
+The app is **not tied to one AI company.** The user picks the API format, base URL, model and key in Settings.
+Anything that speaks one of the two formats must work: OpenAI, Anthropic, OpenRouter, Groq, Together, DeepSeek,
+Mistral, Gemini's OpenAI-compatible endpoint, a self-hosted vLLM/Ollama behind HTTPS, etc.
+**The model must accept images** (multimodal) for photo analysis; text-only models still work without photos.
+
+**Settings → AI provider**
+| Field | Notes |
+|---|---|
+| API format | `OpenAI-compatible` or `Anthropic-compatible` |
+| Base URL | Preset buttons fill it: OpenAI `https://api.openai.com/v1`, Anthropic `https://api.anthropic.com`, OpenRouter `https://openrouter.ai/api/v1`, or Custom. **HTTPS only.** Trim trailing `/`. |
+| Model | Free text (the provider's model id). A "Load models" button may fill a picker from the models endpoint when the provider has one; free text always works. |
+| API key | Paste field, masked after saving (`sk-…ab12`). |
+- Format, base URL and model are plain DataStore values. The **key** is encrypted with an AES-GCM key held in the
+  **Android Keystore**; only the ciphertext + IV go to DataStore.
 - The key must **never** be: hard-coded, in `BuildConfig`, in `local.properties`/Gradle files, in git,
-  in Firestore, in the export files, or written to logs. Show it masked (`sk-ant-…ab12`).
-- "Test key" button: make a free Models API list call and show OK / error.
-- If no key is set, the Analyse button explains how to add one instead of failing.
+  in Firestore, in the export files, or written to logs.
+- If nothing is configured, the Analyse button explains how to set up a provider instead of failing.
 
-**Client**
-- `com.anthropic:anthropic-java` (latest). Build the client with the stored key via
-  `AnthropicOkHttpClient.builder().apiKey(key).build()`; create it once and reuse it. Call on `Dispatchers.IO`.
-- If the SDK fails to build or run on Android, **stop and report the error** — do not swap in another
-  HTTP client or library without the developer's OK.
-- Model: **`claude-opus-5-5`**. Do not set `thinking` (it is always on for this model). Set effort explicitly
-  to `HIGH` via `OutputConfig`. `max_tokens` 16000, non-streaming.
-- Return format: use **structured outputs** (`output_config.format` with a JSON schema matching
-  `analyses.result` in §3) so the response parses reliably. Check the SDK's README/examples for the exact builders.
-- Refusals: always check `stop_reason` before reading content. Enable the server-side `fallbacks: "default"`
-  option (beta header `server-side-fallback-2026-07-01`) — find the exact Java builder in the SDK's examples.
-- Errors: catch the SDK's typed exceptions most-specific-first (authentication → "Key invalid",
-  rate limit → "Try again in a minute", connection → "You're offline"). Never crash.
+**"Test" button** (don't rely on a `/models` endpoint — many providers don't have one)
+1. Text test: a tiny request ("Reply with OK", max 16 tokens) → shows "Text ✓" or the error.
+2. Image test: send a 64×64 solid forest-green JPEG generated in code and ask "What colour is this image? One word."
+   Pass if the reply contains "green" → "Images ✓". Otherwise "This model can't read images — photos will be skipped".
+   Save the result as `supportsImages` in DataStore.
+
+**Wire formats** (plain OkHttp + kotlinx.serialization, `Dispatchers.IO`, one shared `OkHttpClient`,
+call/read timeout 120 s). Structure: `interface AiClient` with `OpenAiCompatClient` and `AnthropicCompatClient`;
+request-building and response-parsing are pure functions so they can be unit-tested.
+
+*OpenAI-compatible* — `POST {base}/chat/completions`, header `Authorization: Bearer <key>`.
+```json
+{ "model": "<model>", "max_tokens": 8000,
+  "response_format": { "type": "json_object" },
+  "messages": [
+    { "role": "system", "content": "<system prompt>" },
+    { "role": "user", "content": [
+      { "type": "text", "text": "<data summary + photo labels>" },
+      { "type": "image_url", "image_url": { "url": "data:image/jpeg;base64,<...>" } } ] } ] }
+```
+Read `choices[0].message.content`. `finish_reason == "length"` → "Reply was cut off"; `"content_filter"` or a
+non-null `message.refusal` → "The model declined".
+
+*Anthropic-compatible* — `POST {base}/v1/messages`, headers `x-api-key: <key>`, `anthropic-version: 2023-06-01`.
+```json
+{ "model": "<model>", "max_tokens": 8000, "system": "<system prompt>",
+  "messages": [ { "role": "user", "content": [
+    { "type": "image", "source": { "type": "base64", "media_type": "image/jpeg", "data": "<...>" } },
+    { "type": "text", "text": "<data summary + photo labels>" } ] } ] }
+```
+Join the `text` blocks of `content` (ignore other block types such as `thinking`). Check `stop_reason` first:
+`"refusal"` → "The model declined"; `"max_tokens"` → "Reply was cut off".
+
+**Compatibility fallbacks** (one retry each, then remember what worked for this base URL + model in DataStore):
+- OpenAI format, HTTP 400 mentioning `max_tokens` → retry with `max_completion_tokens` instead.
+- OpenAI format, HTTP 400 mentioning `response_format` → retry without it (the prompt already demands JSON).
+- Images rejected (400 mentioning image/vision/content type) → retry text-only and set `supportsImages = false`.
+
+**Getting reliable JSON (works on every provider)**
+- The system prompt contains the exact JSON shape of `analyses.result` (§3) and says "Reply with only the JSON object".
+- Parser: strip ``` fences, take the text from the first `{` to the last `}`, decode with `ignoreUnknownKeys = true`,
+  then validate (known site keys only, `focusNext` trimmed to 3, missing lists → empty).
+- If parsing fails, send **one** follow-up turn: "That was not valid JSON for the schema. Reply with only the JSON object."
+  If it fails again, show "Couldn't read the reply — try again or try another model".
+
+**Errors** (map by HTTP status / exception, never crash, show one plain line):
+401/403 → "Key invalid or no access" · 404 → "Model or URL not found — check Settings" ·
+429 → "Rate limited or out of credit — try again later" · 5xx → "The provider had a problem — try again" ·
+`UnknownHostException`/`ConnectException` → "You're offline or the server can't be reached" ·
+`SocketTimeoutException` → "The model took too long — try again".
+- Logging: no request/response bodies ever (they contain photos and health data). If an OkHttp logging
+  interceptor is used in debug, level `BASIC` only with `Authorization` and `x-api-key` redacted.
 
 **What is sent (privacy)**
-- No name, email, uid or exact dates of birth. Send only: `bodyGoal`, `heightCm`, the last 6 check-ins + the
-  first one (dates and site values), the locally computed changes/ratios from §2.4, morning-weight averages,
-  and averages **between the last two check-ins** of: steps, workouts (count + minutes), sleep hours,
-  food clean-score, protein, water.
-- Tell the developer on first use that this data goes to Anthropic's API.
+- No name, email, uid or date of birth. Send only: `bodyGoal`, `heightCm`, the last 6 check-ins + the first one
+  (dates and site values), the locally computed changes/ratios from §2.4, morning-weight averages, and averages
+  **between the last two check-ins** of: steps, workouts (count + minutes), sleep hours, food clean-score, protein, water.
+- **Photos only when the user turns on "Include progress photos"** for that run (default off; the choice is
+  remembered) and `supportsImages` is true. Send the latest and the previous check-in's photos for poses present
+  in both (max 6 images), each labelled in the text, e.g. "Image 1: front, 2026-11-22".
+- First use per base-URL host: a dialog "Your measurements (and photos, if included) will be sent to
+  <host>. Their privacy terms apply." — Continue / Cancel.
 
 **Prompt rules (system prompt)**
 - Calm, encouraging coach tone; plain English; short.
@@ -341,12 +408,19 @@ Data entry must be fast — the core morning routine (weight + BP) should take u
   (tape measurement noise).
 - Judge good/bad direction using `bodyGoal` (e.g. tummy down is good for `lose_fat`; bicep up is good for
   `build_muscle`).
+- Photos: compare the same pose between the two dates; describe only clearly visible changes, cautiously
+  (lighting and posture vary). When photos and tape numbers disagree, trust the numbers. No body-fat %
+  estimates, no comments on attractiveness. Put photo observations in `photoNotes` ("" if none sent).
 - No medical advice, no diagnoses, no calorie prescriptions. Max 3 `focusNext` items.
 
 **Storage & cost**
-- Save each result to `analyses/{checkInDate}`; show saved results instead of re-calling the API.
-  "Re-analyse" is allowed but asks for confirmation.
-- Expected cost is a few US cents per analysis (2 per month).
+- Save each result to `analyses/{checkInDate}` with `provider`, `model` and `photosSent`; show saved results
+  instead of re-calling the API. "Re-analyse" is allowed but asks for confirmation.
+- Cost depends on the provider and model; images add input tokens. Set a monthly spend limit at the provider.
+
+**Tests** (`testDebugUnitTest`): request-body building for both formats (with and without images), response parsing
+for both formats (normal, fenced JSON, refusal, cut off), JSON validation, error mapping, and the fallback rules.
+OkHttp `mockwebserver` is allowed as a **test-only** dependency.
 
 ---
 
@@ -376,7 +450,7 @@ Data entry must be fast — the core morning routine (weight + BP) should take u
 | M6 | History calendar + Insights charts, averages, streaks | Charts render for 7D–All ranges |
 | M7 | Settings: goals, reminders, habit/medicine management, export JSON/CSV, sign out | Export file opens correctly; reminders fire |
 | M8 | Body check-in flow (§2.4), Body screen with change table + trends, check-in reminder | Two test check-ins show correct changes and L/R differences |
-| M9 | Claude API key in Settings (Keystore-encrypted), AI analysis (§5.6), saved analyses | Analyse returns and saves a result; no key appears in logs, git or exports |
+| M9 | AI provider settings (any OpenAI-/Anthropic-compatible endpoint, Keystore-encrypted key, Test), progress photos (§2.6), AI analysis with optional photos (§5.6), saved analyses | Analyse works with at least one OpenAI-compatible and one Anthropic-compatible setup; photos are analysed when allowed; no key or photo appears in logs, git, Firestore or exports |
 
 ---
 
@@ -387,6 +461,6 @@ Data entry must be fast — the core morning routine (weight + BP) should take u
   screen-time event summing, streak calculation, CSV flattening, body-measurement changes and
   left/right differences (`./gradlew testDebugUnitTest`).
 - No hard deletes of user history. Destructive actions need a confirmation dialog.
-- Never commit secrets or `google-services.json`. Never log, export or sync the Claude API key.
+- Never commit secrets or `google-services.json`. Never log, export or sync the AI API key or progress photos.
 - Don't add libraries beyond the stack above without a clear reason noted in the commit message.
 - Keep files small and focused; one screen per file under `ui/<feature>/`.

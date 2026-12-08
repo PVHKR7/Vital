@@ -73,6 +73,9 @@ fun SettingsScreen(uid: String, container: AppContainer) {
     val permissions by viewModel.permissions.collectAsState()
     val exportMessage by viewModel.exportMessage.collectAsState()
     val exporting by viewModel.exporting.collectAsState()
+    val aiSettings by viewModel.aiSettings.collectAsState()
+    val aiTestStatus by viewModel.aiTestStatus.collectAsState()
+    val aiTesting by viewModel.aiTesting.collectAsState()
     val colors = LocalVitalColors.current
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
@@ -240,6 +243,24 @@ fun SettingsScreen(uid: String, container: AppContainer) {
                         context.startActivity(viewModel.usageAccessSettingsIntent())
                     })
                 }
+            }
+        }
+
+        item {
+            Surface(
+                shape = RoundedCornerShape(20.dp),
+                color = colors.surface,
+                border = BorderStroke(1.dp, colors.hairline),
+                modifier = Modifier.fillMaxWidth(),
+            ) {
+                AiProviderCard(
+                    settings = aiSettings,
+                    testStatus = aiTestStatus,
+                    testing = aiTesting,
+                    onSave = viewModel::saveAiProvider,
+                    onTest = viewModel::testAiProvider,
+                    onRemove = viewModel::removeAiProvider,
+                )
             }
         }
 

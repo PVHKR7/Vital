@@ -18,10 +18,8 @@ import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.unit.sp
 import androidx.lifecycle.viewmodel.compose.viewModel
 import com.mavik.vital.data.AppContainer
 import com.mavik.vital.domain.body.BodySite
@@ -57,6 +55,28 @@ fun CheckInScreen(
             onContinue = viewModel::dismissProtocol,
             onCancel = onCancel,
         )
+        return
+    }
+
+    if (ui.showPhotos) {
+        CheckInPhotosStep(
+            dayKey = ui.dayKey,
+            photoStore = container.photoStore,
+            photoPresent = ui.photoPresent,
+            saving = ui.saving,
+            onSavedFromUri = viewModel::savePhotoFromUri,
+            onSavedFromFile = viewModel::savePhotoFromFile,
+            onFinish = viewModel::finishPhotosAndSave,
+            onSkipAll = viewModel::skipPhotosAndSave,
+        )
+        ui.error?.let {
+            Text(
+                it,
+                style = VitalTypography.body,
+                color = colors.ink,
+                modifier = Modifier.padding(20.dp),
+            )
+        }
         return
     }
 
@@ -116,17 +136,13 @@ fun CheckInScreen(
 
         Spacer(Modifier.height(24.dp))
         PrimaryButton(
-            text = if (ui.isLastStep) {
-                if (ui.saving) "Saving…" else "Save check-in"
-            } else {
-                "Next"
-            },
+            text = if (ui.isLastStep) "Next" else "Next",
             enabled = !ui.saving,
             onClick = viewModel::nextFromStep,
         )
         Spacer(Modifier.height(8.dp))
         VitalTextButton(
-            text = if (ui.isLastStep) "Skip remaining & save" else "Skip",
+            text = if (ui.isLastStep) "Skip remaining" else "Skip",
             onClick = viewModel::skipStep,
             color = colors.ink2,
         )

@@ -1,5 +1,6 @@
 package com.mavik.vital.ui.body
 
+import android.net.Uri
 import android.util.Log
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.ViewModelProvider
@@ -11,6 +12,8 @@ import com.mavik.vital.data.days.DayRepository
 import com.mavik.vital.data.measurements.CheckInReminderScheduler
 import com.mavik.vital.data.measurements.Measurement
 import com.mavik.vital.data.measurements.MeasurementRepository
+import com.mavik.vital.data.photos.PhotoPose
+import com.mavik.vital.data.photos.PhotoStore
 import com.mavik.vital.data.profile.Profile
 import com.mavik.vital.data.profile.ProfileRepository
 import com.mavik.vital.domain.body.BodySite
@@ -26,6 +29,7 @@ import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
+import java.io.File
 import java.time.LocalDate
 
 data class DoubleCheckPrompt(
@@ -37,14 +41,17 @@ data class DoubleCheckPrompt(
 data class CheckInUi(
     val stepIndex: Int = 0,
     val showProtocol: Boolean = true,
+    val showPhotos: Boolean = false,
     val values: Map<String, Double> = emptyMap(),
     val draft: Map<String, String> = emptyMap(),
     val previous: Measurement? = null,
     val morningWeightKg: Double? = null,
     val doubleCheck: DoubleCheckPrompt? = null,
+    val photoPresent: Map<PhotoPose, Boolean> = emptyMap(),
     val saving: Boolean = false,
     val saved: Boolean = false,
     val error: String? = null,
+    val dayKey: String = LocalDate.now().toString(),
 ) {
     val step get() = CheckInSteps.getOrNull(stepIndex)
     val isLastStep get() = stepIndex >= CheckInSteps.lastIndex
@@ -56,10 +63,11 @@ class CheckInViewModel(
     private val measurementRepository: MeasurementRepository,
     private val dayRepository: DayRepository,
     private val profileRepository: ProfileRepository,
+    private val photoStore: PhotoStore,
     private val dayKey: String = LocalDate.now().toString(),
 ) : ViewModel() {
 
-    private val _ui = MutableStateFlow(CheckInUi())
+    private val _ui = MutableStateFlow(CheckInUi(dayKey = dayKey))
     val ui: StateFlow<CheckInUi> = _ui.asStateFlow()
 
     val profile: StateFlow<Profile> = profileRepository.observe(uid)
@@ -72,6 +80,7 @@ class CheckInViewModel(
                 val all = measurementRepository.observeAll(uid).first()
                 val previous = all.filter { it.date < dayKey }.maxByOrNull { it.date }
                 val day = dayRepository.getDay(uid, dayKey)
+                refreshPhotoFlags()
                 _ui.update {
                     it.copy(
                         previous = previous,
@@ -107,7 +116,6 @@ class CheckInViewModel(
                 pending += site to raw
             }
         }
-        // Validate double-check for first conflicting site.
         for ((site, value) in pending) {
             val prev = state.previous?.value(site)
             if (needsDoubleCheck(value, prev) && state.doubleCheck == null) {
@@ -139,6 +147,37 @@ class CheckInViewModel(
         _ui.update { it.copy(doubleCheck = null) }
     }
 
+    fun cameraCaptureFile(): File = photoStore.cameraCaptureFile()
+
+    fun savePhotoFromUri(pose: PhotoPose, uri: Uri) {
+        viewModelScope.launch {
+            photoStore.saveFromUri(dayKey, pose, uri)
+            refreshPhotoFlags()
+        }
+    }
+
+    fun savePhotoFromFile(pose: PhotoPose, file: File) {
+        viewModelScope.launch {
+            photoStore.saveFromFile(dayKey, pose, file)
+            file.delete()
+            refreshPhotoFlags()
+        }
+    }
+
+    fun skipPhotosAndSave() = save()
+
+    fun finishPhotosAndSave() = save()
+
+    private fun refreshPhotoFlags() {
+        _ui.update {
+            it.copy(
+                photoPresent = PhotoPose.entries.associateWith { pose ->
+                    photoStore.exists(dayKey, pose)
+                },
+            )
+        }
+    }
+
     private fun commitPendingAndAdvance(pending: List<Pair<BodySite, Double>>) {
         _ui.update { state ->
             state.copy(
@@ -152,7 +191,7 @@ class CheckInViewModel(
     private fun advancePastDoubleCheck() {
         val state = _ui.value
         if (state.isLastStep) {
-            save()
+            _ui.update { it.copy(showPhotos = true, draft = emptyMap()) }
         } else {
             _ui.update { it.copy(stepIndex = it.stepIndex + 1, draft = emptyMap()) }
         }
@@ -198,6 +237,7 @@ class CheckInViewModel(
                     measurementRepository = container.measurementRepository,
                     dayRepository = container.dayRepository,
                     profileRepository = container.profileRepository,
+                    photoStore = container.photoStore,
                 )
             }
         }
