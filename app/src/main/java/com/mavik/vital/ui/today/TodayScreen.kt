@@ -42,6 +42,7 @@ import com.mavik.vital.ui.sleep.SleepSection
 import com.mavik.vital.ui.theme.LocalVitalColors
 import com.mavik.vital.ui.theme.VitalTypography
 import com.mavik.vital.ui.today.components.BpCard
+import com.mavik.vital.ui.today.components.CheckInCard
 import com.mavik.vital.ui.today.components.DateHeader
 import com.mavik.vital.ui.today.components.FoodCard
 import com.mavik.vital.ui.today.components.HabitsCard
@@ -68,6 +69,7 @@ fun TodayScreen(
     uid: String,
     container: AppContainer,
     initialDayKey: String? = null,
+    onStartCheckIn: () -> Unit = {},
 ) {
     val viewModel: TodayViewModel = viewModel(key = uid, factory = TodayViewModel.factory(uid, container))
     LaunchedEffect(initialDayKey) {
@@ -86,6 +88,7 @@ fun TodayScreen(
     val habitStreaks by viewModel.habitStreaks.collectAsState()
     val medicineStreaks by viewModel.medicineStreaks.collectAsState()
     val profile by viewModel.profile.collectAsState()
+    val checkInDue by viewModel.checkInDue.collectAsState()
     val goals = profile.goals
     val colors = LocalVitalColors.current
     val context = LocalContext.current
@@ -266,6 +269,12 @@ fun TodayScreen(
                 JournalCard(
                     journal = day?.journal,
                     onSave = viewModel::setJournal,
+                )
+            }
+            item {
+                CheckInCard(
+                    status = checkInDue,
+                    onClick = onStartCheckIn,
                 )
             }
         }
