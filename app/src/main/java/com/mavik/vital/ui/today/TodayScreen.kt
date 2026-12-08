@@ -1,10 +1,19 @@
 package com.mavik.vital.ui.today
 
 import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.compose.animation.AnimatedContent
+import androidx.compose.animation.core.tween
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
+import androidx.compose.animation.slideInHorizontally
+import androidx.compose.animation.slideOutHorizontally
+import androidx.compose.animation.togetherWith
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.IntrinsicSize
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -26,7 +35,6 @@ import androidx.compose.material3.TextButton
 import androidx.compose.material3.rememberDatePickerState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
-import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -36,11 +44,14 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.LifecycleResumeEffect
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewmodel.compose.viewModel
 import com.mavik.vital.data.AppContainer
 import com.mavik.vital.ui.sleep.SleepSection
 import com.mavik.vital.ui.theme.LocalVitalColors
+import com.mavik.vital.ui.theme.VitalMotion
 import com.mavik.vital.ui.theme.VitalTypography
+import com.mavik.vital.ui.theme.rememberAnimatorScale
 import com.mavik.vital.ui.today.components.BpCard
 import com.mavik.vital.ui.today.components.CheckInCard
 import com.mavik.vital.ui.today.components.DateHeader
@@ -75,27 +86,32 @@ fun TodayScreen(
     LaunchedEffect(initialDayKey) {
         initialDayKey?.let { runCatching { LocalDate.parse(it) }.getOrNull()?.let(viewModel::goToDate) }
     }
-    val dayKey by viewModel.dayKey.collectAsState()
-    val day by viewModel.dayData.collectAsState()
-    val openSleep by viewModel.openSleep.collectAsState()
-    val sleepSessions by viewModel.sleepSessions.collectAsState()
-    val pendingQuality by viewModel.pendingQuality.collectAsState()
-    val stepsAccess by viewModel.stepsAccess.collectAsState()
-    val screenTimeAccess by viewModel.screenTimeAccess.collectAsState()
-    val workouts by viewModel.workouts.collectAsState()
-    val habits by viewModel.habits.collectAsState()
-    val medicines by viewModel.medicines.collectAsState()
-    val habitStreaks by viewModel.habitStreaks.collectAsState()
-    val medicineStreaks by viewModel.medicineStreaks.collectAsState()
-    val profile by viewModel.profile.collectAsState()
-    val checkInDue by viewModel.checkInDue.collectAsState()
+    val dayKey by viewModel.dayKey.collectAsStateWithLifecycle()
+    val day by viewModel.dayData.collectAsStateWithLifecycle()
+    val openSleep by viewModel.openSleep.collectAsStateWithLifecycle()
+    val sleepSessions by viewModel.sleepSessions.collectAsStateWithLifecycle()
+    val pendingQuality by viewModel.pendingQuality.collectAsStateWithLifecycle()
+    val stepsAccess by viewModel.stepsAccess.collectAsStateWithLifecycle()
+    val screenTimeAccess by viewModel.screenTimeAccess.collectAsStateWithLifecycle()
+    val workouts by viewModel.workouts.collectAsStateWithLifecycle()
+    val habits by viewModel.habits.collectAsStateWithLifecycle()
+    val medicines by viewModel.medicines.collectAsStateWithLifecycle()
+    val habitStreaks by viewModel.habitStreaks.collectAsStateWithLifecycle()
+    val medicineStreaks by viewModel.medicineStreaks.collectAsStateWithLifecycle()
+    val profile by viewModel.profile.collectAsStateWithLifecycle()
+    val checkInDue by viewModel.checkInDue.collectAsStateWithLifecycle()
     val goals = profile.goals
     val colors = LocalVitalColors.current
     val context = LocalContext.current
+    val animScale = rememberAnimatorScale()
+    val dayAnimMs = if (animScale == 0f) 0 else VitalMotion.EmphasizedMs
 
     val snackbarHostState = remember { SnackbarHostState() }
     val scope = rememberCoroutineScope()
     var showDatePicker by remember { mutableStateOf(false) }
+    var previousDayKey by remember { mutableStateOf(dayKey) }
+    val goingBackInTime = dayKey < previousDayKey
+    LaunchedEffect(dayKey) { previousDayKey = dayKey }
 
     val healthConnectPermissionLauncher = rememberLauncherForActivityResult(
         contract = viewModel.healthConnectPermissionContract(),
@@ -123,8 +139,11 @@ fun TodayScreen(
         }
     }
 
+    // MainShell already applies system-bar + bottom-nav insets. Don't pad the status
+    // bar again here — that left a blank band above the date.
     Scaffold(
         containerColor = colors.bg,
+        contentWindowInsets = WindowInsets(0, 0, 0, 0),
         snackbarHost = {
             SnackbarHost(snackbarHostState) { data ->
                 Snackbar(
@@ -137,145 +156,181 @@ fun TodayScreen(
             }
         },
     ) { padding ->
-        LazyColumn(
-            modifier = Modifier
+        Column(
+            Modifier
                 .fillMaxSize()
-                .padding(padding),
-            contentPadding = PaddingValues(start = 20.dp, end = 20.dp, top = 8.dp, bottom = 24.dp),
-            verticalArrangement = Arrangement.spacedBy(12.dp),
+                .padding(padding)
+                .padding(horizontal = 20.dp),
         ) {
-            item {
-                DateHeader(
-                    dayKey = dayKey,
-                    onPrevious = viewModel::previousDay,
-                    onNext = viewModel::nextDay,
-                    onPickDate = { showDatePicker = true },
-                )
-            }
-            item {
-                SleepSection(
-                    date = LocalDate.parse(dayKey),
-                    openSession = openSleep,
-                    sessions = sleepSessions,
-                    pendingQuality = pendingQuality,
-                    onSetSleeping = viewModel::setSleeping,
-                    onRate = viewModel::rateSleep,
-                    onSkipQuality = viewModel::skipSleepQuality,
-                    onEdit = viewModel::editSleep,
-                    onAdd = viewModel::addSleep,
-                )
-            }
-            item {
-                WeightCard(
-                    morning = day?.morningWeight,
-                    night = day?.nightWeight,
-                    onSaveMorning = { viewModel.setWeight("morning", it) },
-                    onSaveNight = { viewModel.setWeight("night", it) },
-                )
-            }
-            item {
-                BpCard(
-                    morning = day?.morningBp.orEmpty(),
-                    evening = day?.eveningBp.orEmpty(),
-                    onAddReading = { session, sys, dia, pulse -> viewModel.addBpReading(session, sys, dia, pulse) },
-                )
-            }
-            item {
-                Row(
-                    modifier = Modifier.fillMaxWidth().height(IntrinsicSize.Min),
-                    horizontalArrangement = Arrangement.spacedBy(12.dp),
+            DateHeader(
+                dayKey = dayKey,
+                onPrevious = viewModel::previousDay,
+                onNext = viewModel::nextDay,
+                onPickDate = { showDatePicker = true },
+            )
+            // Date switch: slide ⅛ width + fade (emphasized). Back in time from left.
+            AnimatedContent(
+                targetState = dayKey,
+                transitionSpec = {
+                    val spec = tween<Float>(dayAnimMs, easing = VitalMotion.standardEasing)
+                    val slide = { full: Int -> full / 8 }
+                    if (goingBackInTime) {
+                        (
+                            fadeIn(spec) +
+                                slideInHorizontally(animationSpec = tween(dayAnimMs, easing = VitalMotion.standardEasing)) { -slide(it) }
+                            ) togetherWith (
+                            fadeOut(spec) +
+                                slideOutHorizontally(animationSpec = tween(dayAnimMs, easing = VitalMotion.standardEasing)) { slide(it) }
+                            )
+                    } else {
+                        (
+                            fadeIn(spec) +
+                                slideInHorizontally(animationSpec = tween(dayAnimMs, easing = VitalMotion.standardEasing)) { slide(it) }
+                            ) togetherWith (
+                            fadeOut(spec) +
+                                slideOutHorizontally(animationSpec = tween(dayAnimMs, easing = VitalMotion.standardEasing)) { -slide(it) }
+                            )
+                    }
+                },
+                label = "daySwitch",
+                modifier = Modifier.fillMaxSize(),
+            ) { animatedDayKey ->
+                @Suppress("UNUSED_EXPRESSION")
+                animatedDayKey
+                LazyColumn(
+                    modifier = Modifier.fillMaxSize(),
+                    contentPadding = PaddingValues(top = 4.dp, bottom = 24.dp),
+                    verticalArrangement = Arrangement.spacedBy(12.dp),
                 ) {
-                    StepsCard(
-                        steps = day?.steps,
-                        access = stepsAccess,
-                        onSave = { viewModel.setSteps(it) },
-                        onRequestHealthConnect = {
-                            healthConnectPermissionLauncher.launch(viewModel.healthConnectPermissions)
-                        },
-                        onInstallHealthConnect = {
-                            viewModel.healthConnectInstallIntent()?.let { context.startActivity(it) }
-                        },
-                        modifier = Modifier.weight(1f).fillMaxHeight(),
-                        goalSteps = goals.steps,
-                    )
-                    ScreenTimeCard(
-                        screenTime = day?.screenTime,
-                        access = screenTimeAccess,
-                        onSave = { viewModel.setScreenTime(it) },
-                        onRequestUsageAccess = {
-                            context.startActivity(viewModel.usageAccessSettingsIntent())
-                        },
-                        modifier = Modifier.weight(1f).fillMaxHeight(),
-                        goalMinutes = goals.screenTimeMaxMinutes,
-                    )
+                    item(key = "sleep", contentType = "sleep") {
+                        SleepSection(
+                            date = LocalDate.parse(dayKey),
+                            openSession = openSleep,
+                            sessions = sleepSessions,
+                            pendingQuality = pendingQuality,
+                            onSetSleeping = viewModel::setSleeping,
+                            onRate = viewModel::rateSleep,
+                            onSkipQuality = viewModel::skipSleepQuality,
+                            onEdit = viewModel::editSleep,
+                            onAdd = viewModel::addSleep,
+                        )
+                    }
+                    item(key = "weight", contentType = "card") {
+                        WeightCard(
+                            morning = day?.morningWeight,
+                            night = day?.nightWeight,
+                            onSaveMorning = { viewModel.setWeight("morning", it) },
+                            onSaveNight = { viewModel.setWeight("night", it) },
+                        )
+                    }
+                    item(key = "bp", contentType = "card") {
+                        BpCard(
+                            morning = day?.morningBp.orEmpty(),
+                            evening = day?.eveningBp.orEmpty(),
+                            onAddReading = { session, sys, dia, pulse ->
+                                viewModel.addBpReading(session, sys, dia, pulse)
+                            },
+                        )
+                    }
+                    item(key = "steps-screen", contentType = "pair") {
+                        Row(
+                            modifier = Modifier.fillMaxWidth().height(IntrinsicSize.Min),
+                            horizontalArrangement = Arrangement.spacedBy(12.dp),
+                        ) {
+                            StepsCard(
+                                steps = day?.steps,
+                                access = stepsAccess,
+                                onSave = { viewModel.setSteps(it) },
+                                onRequestHealthConnect = {
+                                    healthConnectPermissionLauncher.launch(viewModel.healthConnectPermissions)
+                                },
+                                onInstallHealthConnect = {
+                                    viewModel.healthConnectInstallIntent()?.let { context.startActivity(it) }
+                                },
+                                modifier = Modifier.weight(1f).fillMaxHeight(),
+                                goalSteps = goals.steps,
+                            )
+                            ScreenTimeCard(
+                                screenTime = day?.screenTime,
+                                access = screenTimeAccess,
+                                onSave = { viewModel.setScreenTime(it) },
+                                onRequestUsageAccess = {
+                                    context.startActivity(viewModel.usageAccessSettingsIntent())
+                                },
+                                modifier = Modifier.weight(1f).fillMaxHeight(),
+                                goalMinutes = goals.screenTimeMaxMinutes,
+                            )
+                        }
+                    }
+                    item(key = "water", contentType = "card") {
+                        WaterCard(
+                            totalMl = day?.waterTotalMl ?: 0,
+                            log = day?.waterLog.orEmpty(),
+                            onQuickAdd = onQuickAddWater,
+                            goalMl = goals.waterMl,
+                        )
+                    }
+                    item(key = "outdoor", contentType = "card") {
+                        OutdoorCard(
+                            minutes = day?.outdoorMinutes,
+                            onSave = viewModel::setOutdoorMinutes,
+                        )
+                    }
+                    item(key = "workouts", contentType = "list") {
+                        WorkoutsCard(
+                            workouts = workouts,
+                            onAdd = viewModel::addWorkout,
+                            onUpdate = viewModel::updateWorkout,
+                        )
+                    }
+                    item(key = "mood", contentType = "card") {
+                        MoodCard(
+                            mood = day?.mood,
+                            energy = day?.energy,
+                            stress = day?.stress,
+                            onSave = viewModel::setMoodEnergyStress,
+                        )
+                    }
+                    item(key = "habits", contentType = "list") {
+                        HabitsCard(
+                            items = habits,
+                            checked = day?.habits.orEmpty(),
+                            streaks = habitStreaks,
+                            onToggle = viewModel::setHabitChecked,
+                            onAdd = viewModel::addHabit,
+                            onArchive = viewModel::archiveHabit,
+                        )
+                    }
+                    item(key = "medicines", contentType = "list") {
+                        MedicinesCard(
+                            items = medicines,
+                            checked = day?.medicines.orEmpty(),
+                            streaks = medicineStreaks,
+                            onToggle = viewModel::setMedicineChecked,
+                            onAdd = viewModel::addMedicine,
+                            onArchive = viewModel::archiveMedicine,
+                        )
+                    }
+                    item(key = "food", contentType = "card") {
+                        FoodCard(
+                            food = day?.food,
+                            onSave = viewModel::setFood,
+                        )
+                    }
+                    item(key = "journal", contentType = "card") {
+                        JournalCard(
+                            journal = day?.journal,
+                            onSave = viewModel::setJournal,
+                        )
+                    }
+                    item(key = "checkin", contentType = "card") {
+                        CheckInCard(
+                            status = checkInDue,
+                            intervalDays = profile.checkInIntervalDays,
+                            onClick = onStartCheckIn,
+                        )
+                    }
                 }
-            }
-            item {
-                WaterCard(
-                    totalMl = day?.waterTotalMl ?: 0,
-                    log = day?.waterLog.orEmpty(),
-                    onQuickAdd = onQuickAddWater,
-                    goalMl = goals.waterMl,
-                )
-            }
-            item {
-                OutdoorCard(
-                    minutes = day?.outdoorMinutes,
-                    onSave = viewModel::setOutdoorMinutes,
-                )
-            }
-            item {
-                WorkoutsCard(
-                    workouts = workouts,
-                    onAdd = viewModel::addWorkout,
-                    onUpdate = viewModel::updateWorkout,
-                )
-            }
-            item {
-                MoodCard(
-                    mood = day?.mood,
-                    energy = day?.energy,
-                    stress = day?.stress,
-                    onSave = viewModel::setMoodEnergyStress,
-                )
-            }
-            item {
-                HabitsCard(
-                    items = habits,
-                    checked = day?.habits.orEmpty(),
-                    streaks = habitStreaks,
-                    onToggle = viewModel::setHabitChecked,
-                    onAdd = viewModel::addHabit,
-                    onArchive = viewModel::archiveHabit,
-                )
-            }
-            item {
-                MedicinesCard(
-                    items = medicines,
-                    checked = day?.medicines.orEmpty(),
-                    streaks = medicineStreaks,
-                    onToggle = viewModel::setMedicineChecked,
-                    onAdd = viewModel::addMedicine,
-                    onArchive = viewModel::archiveMedicine,
-                )
-            }
-            item {
-                FoodCard(
-                    food = day?.food,
-                    onSave = viewModel::setFood,
-                )
-            }
-            item {
-                JournalCard(
-                    journal = day?.journal,
-                    onSave = viewModel::setJournal,
-                )
-            }
-            item {
-                CheckInCard(
-                    status = checkInDue,
-                    onClick = onStartCheckIn,
-                )
             }
         }
     }

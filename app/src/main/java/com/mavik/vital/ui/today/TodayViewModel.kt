@@ -33,12 +33,15 @@ import com.mavik.vital.domain.streak.checkedDatesFor
 import com.mavik.vital.domain.streak.currentStreak
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.ExperimentalCoroutinesApi
+import kotlinx.coroutines.FlowPreview
+import kotlinx.coroutines.flow.MutableSharedFlow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.catch
 import kotlinx.coroutines.flow.combine
+import kotlinx.coroutines.flow.debounce
 import kotlinx.coroutines.flow.flatMapLatest
 import kotlinx.coroutines.flow.flowOf
 import kotlinx.coroutines.flow.stateIn
@@ -55,7 +58,7 @@ data class ScreenTimeAccess(
     val hasPermission: Boolean,
 )
 
-@OptIn(ExperimentalCoroutinesApi::class)
+@OptIn(ExperimentalCoroutinesApi::class, FlowPreview::class)
 class TodayViewModel(
     private val uid: String,
     private val dayRepository: DayRepository,
@@ -155,6 +158,7 @@ class TodayViewModel(
 
     private var pendingWaterMl: Int = 0
     private var pendingWaterAt: Timestamp? = null
+    private val metricsRefreshRequests = MutableSharedFlow<String>(extraBufferCapacity = 1)
 
     init {
         viewModelScope.launch {
@@ -172,6 +176,19 @@ class TodayViewModel(
                     morningTimeHHmm = p.reminders.morningWeight,
                 )
             }
+        }
+        viewModelScope.launch {
+            metricsRefreshRequests
+                .debounce(300)
+                .collect { key ->
+                    try {
+                        metricsSync.refresh(uid, key)
+                    } catch (e: CancellationException) {
+                        throw e
+                    } catch (e: Exception) {
+                        Log.e(TAG, "Metrics refresh failed", e)
+                    }
+                }
         }
         refreshPermissionStatus()
     }
@@ -206,8 +223,7 @@ class TodayViewModel(
     }
 
     fun refreshAutoMetrics() {
-        val key = _dayKey.value
-        write { metricsSync.refresh(uid, key) }
+        metricsRefreshRequests.tryEmit(_dayKey.value)
     }
 
     fun onHealthConnectPermissionResult(granted: Set<String>) {

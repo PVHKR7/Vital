@@ -6,20 +6,53 @@ import com.mavik.vital.data.health.HealthConnectStepsReader
 import com.mavik.vital.data.usage.UsageStatsScreenTimeReader
 import java.time.LocalDate
 import java.time.ZoneId
+import java.util.concurrent.ConcurrentHashMap
 
 /**
  * Pulls steps (Health Connect) and screen time (Usage Access) for a local day and
  * merges them into the day doc — never overwriting a manual value.
+ *
+ * §9: at most once per 5 min per day key; past days only when they have no stored value.
  */
 class MetricsSync(
     private val dayRepository: DayRepository,
     private val stepsReader: HealthConnectStepsReader,
     private val screenTimeReader: UsageStatsScreenTimeReader,
 ) {
-    suspend fun refresh(uid: String, dayKey: String, zone: ZoneId = ZoneId.systemDefault()) {
+    private val lastRefreshMs = ConcurrentHashMap<String, Long>()
+
+    suspend fun refresh(
+        uid: String,
+        dayKey: String,
+        zone: ZoneId = ZoneId.systemDefault(),
+        force: Boolean = false,
+    ) {
+        val cacheKey = "$uid|$dayKey"
+        val now = System.currentTimeMillis()
+        if (!force) {
+            val last = lastRefreshMs[cacheKey]
+            if (last != null && now - last < CACHE_TTL_MS) return
+        }
+
         val day = LocalDate.parse(dayKey)
-        refreshSteps(uid, day, zone)
-        refreshScreenTime(uid, day, zone)
+        val today = LocalDate.now(zone)
+        val existing = dayRepository.getDay(uid, dayKey)
+
+        // Past days: only fill when missing a stored auto value.
+        if (day.isBefore(today)) {
+            val needSteps = existing?.steps == null
+            val needScreen = existing?.screenTime == null
+            if (!needSteps && !needScreen) {
+                lastRefreshMs[cacheKey] = now
+                return
+            }
+            if (needSteps) refreshSteps(uid, day, zone)
+            if (needScreen) refreshScreenTime(uid, day, zone)
+        } else {
+            refreshSteps(uid, day, zone)
+            refreshScreenTime(uid, day, zone)
+        }
+        lastRefreshMs[cacheKey] = now
     }
 
     private suspend fun refreshSteps(uid: String, day: LocalDate, zone: ZoneId) {
@@ -44,5 +77,6 @@ class MetricsSync(
 
     companion object {
         private const val TAG = "Vital"
+        private const val CACHE_TTL_MS = 5L * 60 * 1000
     }
 }

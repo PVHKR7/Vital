@@ -4,21 +4,24 @@ import android.app.AppOpsManager
 import android.app.usage.UsageEvents
 import android.app.usage.UsageStatsManager
 import android.content.Context
-import android.os.Build
 import android.content.Intent
 import android.content.pm.PackageManager
+import android.os.Build
 import android.os.Process
 import android.provider.Settings
 import android.util.Log
 import com.mavik.vital.domain.screentime.UsageForegroundEvent
 import com.mavik.vital.domain.screentime.msToMinutes
 import com.mavik.vital.domain.screentime.sumForegroundMs
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.withContext
 import java.time.LocalDate
 import java.time.ZoneId
 
 /**
  * Daily phone screen time from UsageStatsManager.queryEvents
  * (RESUMED → PAUSED/STOPPED), clipped to the local day. Excludes the system launcher.
+ * All heavy work runs on [Dispatchers.IO].
  */
 class UsageStatsScreenTimeReader(
     private val appContext: Context,
@@ -50,18 +53,21 @@ class UsageStatsScreenTimeReader(
      * or the query fails. Includes a look-back before midnight so sessions that started
      * the previous day still contribute after midnight.
      */
-    fun minutesFor(day: LocalDate, zone: ZoneId = ZoneId.systemDefault(), nowMs: Long = System.currentTimeMillis()): Int? {
-        if (!hasPermission()) return null
+    suspend fun minutesFor(
+        day: LocalDate,
+        zone: ZoneId = ZoneId.systemDefault(),
+        nowMs: Long = System.currentTimeMillis(),
+    ): Int? = withContext(Dispatchers.IO) {
+        if (!hasPermission()) return@withContext null
         val usage = appContext.getSystemService(Context.USAGE_STATS_SERVICE) as? UsageStatsManager
-            ?: return null
+            ?: return@withContext null
 
         val dayStart = day.atStartOfDay(zone).toInstant().toEpochMilli()
         val dayEnd = day.plusDays(1).atStartOfDay(zone).toInstant().toEpochMilli()
         val rangeEnd = minOf(nowMs, dayEnd)
-        // Look back so a RESUMED before midnight that ends today is still counted (clipped).
         val queryStart = dayStart - LOOKBACK_MS
 
-        return try {
+        try {
             val events = readEvents(usage, queryStart, rangeEnd)
             val ms = sumForegroundMs(
                 events = events,
@@ -105,7 +111,6 @@ class UsageStatsScreenTimeReader(
         return out
     }
 
-    /** Packages that handle HOME — Digital Wellbeing-style exclusion of the launcher. */
     fun launcherPackages(): Set<String> {
         val home = Intent(Intent.ACTION_MAIN).addCategory(Intent.CATEGORY_HOME)
         val matches = appContext.packageManager.queryIntentActivities(home, PackageManager.MATCH_DEFAULT_ONLY)

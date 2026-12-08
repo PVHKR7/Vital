@@ -21,12 +21,15 @@ android {
     }
 
     buildTypes {
+        // Personal app: release is the daily-use build (R8 + debug keystore so Google Sign-In SHA-1 matches).
         release {
-            isMinifyEnabled = false
+            isMinifyEnabled = true
+            isShrinkResources = true
             proguardFiles(
                 getDefaultProguardFile("proguard-android-optimize.txt"),
                 "proguard-rules.pro",
             )
+            signingConfig = signingConfigs.getByName("debug")
         }
     }
 
@@ -91,6 +94,11 @@ dependencies {
     implementation(libs.okhttp)
     implementation(libs.okhttp.logging)
     implementation(libs.kotlinx.serialization.json)
+
+    // Startup + release smoothness (M10)
+    implementation(libs.androidx.splashscreen)
+    implementation(libs.androidx.profileinstaller)
+    implementation(libs.kotlinx.collections.immutable)
 
     debugImplementation(libs.androidx.ui.tooling)
 

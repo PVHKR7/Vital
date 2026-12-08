@@ -330,7 +330,7 @@ Mistral, Gemini's OpenAI-compatible endpoint, a self-hosted vLLM/Ollama behind H
 | Field | Notes |
 |---|---|
 | API format | `OpenAI-compatible` or `Anthropic-compatible` |
-| Base URL | Preset buttons fill it: OpenAI `https://api.openai.com/v1`, Anthropic `https://api.anthropic.com`, OpenRouter `https://openrouter.ai/api/v1`, or Custom. **HTTPS only.** Trim trailing `/`. |
+| Base URL | Preset buttons fill it: OpenAI `https://api.openai.com/v1`, Anthropic `https://api.anthropic.com`, OpenRouter `https://openrouter.ai/api/v1`, NVIDIA `https://integrate.api.nvidia.com/v1`, or Custom. **HTTPS only.** Trim trailing `/`. |
 | Model | Free text (the provider's model id). A "Load models" button may fill a picker from the models endpoint when the provider has one; free text always works. |
 | API key | Paste field, masked after saving (`sk-…ab12`). |
 - Format, base URL and model are plain DataStore values. The **key** is encrypted with an AES-GCM key held in the
@@ -451,6 +451,7 @@ OkHttp `mockwebserver` is allowed as a **test-only** dependency.
 | M7 | Settings: goals, reminders, habit/medicine management, export JSON/CSV, sign out | Export file opens correctly; reminders fire |
 | M8 | Body check-in flow (§2.4), Body screen with change table + trends, check-in reminder | Two test check-ins show correct changes and L/R differences |
 | M9 | AI provider settings (any OpenAI-/Anthropic-compatible endpoint, Keystore-encrypted key, Test), progress photos (§2.6), AI analysis with optional photos (§5.6), saved analyses | Analyse works with at least one OpenAI-compatible and one Anthropic-compatible setup; photos are analysed when allowed; no key or photo appears in logs, git, Firestore or exports |
+| M10 | Smoothness pass (§9) + motion (DESIGN.md §7) | Release build: cold start < 1 s, < 3 % janky frames on Today scroll and date switching, no `Davey`/`Skipped frames` in logcat; all motion from DESIGN.md §7 in place |
 
 ---
 
@@ -464,3 +465,44 @@ OkHttp `mockwebserver` is allowed as a **test-only** dependency.
 - Never commit secrets or `google-services.json`. Never log, export or sync the AI API key or progress photos.
 - Don't add libraries beyond the stack above without a clear reason noted in the commit message.
 - Keep files small and focused; one screen per file under `ui/<feature>/`.
+
+---
+
+## 9. Performance — the app must feel instant
+
+Measured on the developer's phone (debug build, before M10): cold start 2.3 s with one frame frozen 1.17 s,
+8 % janky frames when scrolling Today. The main cause found: `UsageStatsScreenTimeReader.minutesFor()` walks
+~30 h of usage events **on the main thread** every time Today opens or the date changes.
+
+**Rules (apply everywhere, keep after M10)**
+1. **Nothing slow on the main thread.** UsageStats `queryEvents`, Health Connect, DataStore reads, file and photo
+   I/O, Keystore crypto, JSON/CSV building, image decoding and Firestore document mapping run on
+   `Dispatchers.IO` / `Dispatchers.Default`. Readers and repositories expose `suspend` functions or Flows that already
+   switch dispatcher (`withContext` / `flowOn`) — callers never have to remember.
+2. **StrictMode in debug** (`detectDiskReads`, `detectDiskWrites`, `detectNetwork`, `penaltyLog`) in
+   `VitalApplication` so new main-thread I/O shows up in `adb logcat`.
+3. **Auto metrics refresh politely:** steps/screen time refresh at most once per 5 min per day key (cache in memory),
+   date switching debounces the refresh by 300 ms, and past days are only read when they have no stored value.
+4. **Compose state:** each screen exposes **one** `UiState` (`combine` the flows in the ViewModel) collected with
+   `collectAsStateWithLifecycle()`. UI models are `@Immutable` data classes; lists passed to composables are stable
+   (wrap or use `kotlinx.collections.immutable`). Pass lambdas as method references or `remember`ed. Read
+   fast-changing state as low in the tree as possible; use `derivedStateOf` for values computed from scroll state.
+5. **Lazy lists:** every `item`/`items` has a stable `key` and a `contentType`. No nested vertical scrolling.
+6. **Firestore:** `distinctUntilChanged()` on every observed flow; map snapshots to models off the main thread.
+7. **Startup:** nothing blocking in `Application.onCreate` or the first composition. Use the
+   `androidx.core:core-splashscreen` API to hold the splash only until the auth state is known (not until data loads).
+8. **Daily-use build is release, not debug.** Debug Compose is several times slower by design. Configure the
+   `release` build type with R8 (`isMinifyEnabled = true`, `isShrinkResources = true`), keep rules for Firestore
+   models / kotlinx.serialization, and sign it with the **debug keystore** (personal app, same SHA-1, so Google
+   Sign-In keeps working): `./gradlew installRelease`. Add `androidx.profileinstaller` so Compose's bundled baseline
+   profiles are applied. A generated app baseline profile (`:baselineprofile` module, `./gradlew :app:generateBaselineProfile`
+   on the connected phone) is a welcome extra.
+9. **Measure before and after** (release build), and report the numbers:
+   ```bash
+   adb shell am force-stop com.mavik.vital && adb shell am start -W -n com.mavik.vital/.MainActivity
+   adb shell dumpsys gfxinfo com.mavik.vital reset     # then scroll Today and switch dates a few times
+   adb shell dumpsys gfxinfo com.mavik.vital | grep -E "Janky|percentile"
+   adb logcat -d | grep -E "Davey|Skipped .* frames|StrictMode"
+   ```
+   Targets: `TotalTime` < 1000 ms, janky frames < 3 %, 99th percentile < 32 ms, no `Davey`/`Skipped frames`.
+

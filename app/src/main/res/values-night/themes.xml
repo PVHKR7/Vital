@@ -1,7 +1,14 @@
+<?xml version="1.0" encoding="utf-8"?>
 <resources>
     <style name="Theme.Vital" parent="android:Theme.Material.NoActionBar">
         <item name="android:windowBackground">@color/bg_night</item>
         <item name="android:statusBarColor">@color/bg_night</item>
         <item name="android:navigationBarColor">@color/bg_night</item>
+    </style>
+
+    <style name="Theme.Vital.Splash" parent="Theme.SplashScreen">
+        <item name="windowSplashScreenBackground">@color/bg_night</item>
+        <item name="windowSplashScreenAnimatedIcon">@mipmap/ic_launcher</item>
+        <item name="postSplashScreenTheme">@style/Theme.Vital</item>
     </style>
 </resources>

@@ -1,13 +1,17 @@
 package com.mavik.vital.data.days
 
 import com.google.firebase.Timestamp
+import com.google.firebase.firestore.DocumentSnapshot
 import com.google.firebase.firestore.FieldValue
 import com.google.firebase.firestore.FirebaseFirestore
 import com.google.firebase.firestore.SetOptions
+import com.mavik.vital.data.mapDistinctOnDefault
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.channels.awaitClose
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.callbackFlow
 import kotlinx.coroutines.tasks.await
+import kotlinx.coroutines.withContext
 import java.time.LocalDate
 
 /**
@@ -30,9 +34,11 @@ class DayRepository(
                 close(error)
                 return@addSnapshotListener
             }
-            trySend(snapshot?.takeIf { it.exists() }?.toDayData())
+            trySend(snapshot)
         }
         awaitClose { registration.remove() }
+    }.mapDistinctOnDefault { snap: DocumentSnapshot? ->
+        snap?.takeIf { it.exists() }?.toDayData()
     }
 
     private suspend fun merge(uid: String, dayKey: String, fields: Map<String, Any>) {
@@ -190,13 +196,11 @@ class DayRepository(
                     close(error)
                     return@addSnapshotListener
                 }
-                val days = snapshot?.documents
-                    ?.mapNotNull { it.toDayData() }
-                    ?.sortedBy { it.date }
-                    .orEmpty()
-                trySend(days)
+                trySend(snapshot?.documents.orEmpty())
             }
         awaitClose { registration.remove() }
+    }.mapDistinctOnDefault { docs ->
+        docs.mapNotNull { it.toDayData() }.sortedBy { it.date }
     }
 
     /** All day docs for the user (personal single-user volume stays modest). */
@@ -207,19 +211,20 @@ class DayRepository(
                     close(error)
                     return@addSnapshotListener
                 }
-                trySend(
-                    snapshot?.documents?.mapNotNull { it.toDayData() }?.sortedBy { it.date }.orEmpty(),
-                )
+                trySend(snapshot?.documents.orEmpty())
             }
         awaitClose { registration.remove() }
+    }.mapDistinctOnDefault { docs ->
+        docs.mapNotNull { it.toDayData() }.sortedBy { it.date }
     }
 
-    suspend fun getDay(uid: String, dayKey: String): DayData? {
+    suspend fun getDay(uid: String, dayKey: String): DayData? = withContext(Dispatchers.IO) {
         val snap = dayRef(uid, dayKey).get().await()
-        return snap.takeIf { it.exists() }?.toDayData()
+        snap.takeIf { it.exists() }?.toDayData()
     }
 
-    suspend fun fetchAll(uid: String): List<DayData> =
+    suspend fun fetchAll(uid: String): List<DayData> = withContext(Dispatchers.IO) {
         firestore.collection("users").document(uid).collection("days").get().await()
             .documents.mapNotNull { it.toDayData() }.sortedBy { it.date }
+    }
 }

@@ -1,8 +1,11 @@
 package com.mavik.vital.ui.settings
 
+import androidx.compose.foundation.BorderStroke
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.ExperimentalLayoutApi
+import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
@@ -11,6 +14,7 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.OutlinedTextFieldDefaults
+import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
@@ -18,6 +22,7 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.input.PasswordVisualTransformation
 import androidx.compose.ui.text.input.VisualTransformation
@@ -34,6 +39,7 @@ import com.mavik.vital.ui.components.VitalTextButton
 import com.mavik.vital.ui.theme.LocalVitalColors
 import com.mavik.vital.ui.theme.VitalTypography
 
+@OptIn(ExperimentalLayoutApi::class)
 @Composable
 fun AiProviderCard(
     settings: AiProviderSettings,
@@ -74,20 +80,27 @@ fun AiProviderCard(
 
         Text("Base URL", style = VitalTypography.caption, color = colors.ink3)
         Spacer(Modifier.height(6.dp))
-        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-            VitalTextButton("OpenAI", onClick = {
+        FlowRow(
+            horizontalArrangement = Arrangement.spacedBy(8.dp),
+            verticalArrangement = Arrangement.spacedBy(8.dp),
+        ) {
+            UrlPresetChip("OpenAI", selected = baseUrl == AiUrlPresets.OPENAI) {
                 format = AiApiFormat.OPENAI_COMPATIBLE
                 baseUrl = AiUrlPresets.OPENAI
-            })
-            VitalTextButton("Anthropic", onClick = {
+            }
+            UrlPresetChip("Anthropic", selected = baseUrl == AiUrlPresets.ANTHROPIC) {
                 format = AiApiFormat.ANTHROPIC_COMPATIBLE
                 baseUrl = AiUrlPresets.ANTHROPIC
-            })
-            VitalTextButton("OpenRouter", onClick = {
+            }
+            UrlPresetChip("OpenRouter", selected = baseUrl == AiUrlPresets.OPENROUTER) {
                 format = AiApiFormat.OPENAI_COMPATIBLE
                 baseUrl = AiUrlPresets.OPENROUTER
-            })
-            VitalTextButton("Custom", onClick = { /* keep current */ })
+            }
+            UrlPresetChip("NVIDIA", selected = baseUrl == AiUrlPresets.NVIDIA) {
+                format = AiApiFormat.OPENAI_COMPATIBLE
+                baseUrl = AiUrlPresets.NVIDIA
+            }
+            UrlPresetChip("Custom", selected = false) { /* keep current; edit field below */ }
         }
         Spacer(Modifier.height(8.dp))
         OutlinedTextField(
@@ -108,7 +121,7 @@ fun AiProviderCard(
             onValueChange = { model = it },
             modifier = Modifier.fillMaxWidth(),
             singleLine = true,
-            placeholder = { Text("model id") },
+            placeholder = { Text("e.g. meta/llama-3.1-8b-instruct") },
             colors = fieldColors(),
             shape = RoundedCornerShape(12.dp),
         )
@@ -191,6 +204,25 @@ fun AiProviderCard(
             Spacer(Modifier.height(8.dp))
             VitalTextButton("Remove provider", onClick = onRemove, color = colors.ink2)
         }
+    }
+}
+
+/** Compact preset chip — avoids Material TextButton min-height gaps in the Base URL row. */
+@Composable
+private fun UrlPresetChip(label: String, selected: Boolean, onClick: () -> Unit) {
+    val colors = LocalVitalColors.current
+    Surface(
+        shape = RoundedCornerShape(10.dp),
+        color = if (selected) colors.primaryTint else colors.surface,
+        border = BorderStroke(1.dp, if (selected) colors.primary else colors.hairline),
+        modifier = Modifier.clickable(onClick = onClick),
+    ) {
+        Text(
+            label,
+            style = VitalTypography.caption.copy(fontWeight = FontWeight.SemiBold),
+            color = if (selected) colors.primary else colors.ink2,
+            modifier = Modifier.padding(horizontal = 12.dp, vertical = 8.dp),
+        )
     }
 }
 

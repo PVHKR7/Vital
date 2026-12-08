@@ -14,7 +14,6 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.outlined.CalendarMonth
 import androidx.compose.material.icons.outlined.Insights
 import androidx.compose.material.icons.outlined.Settings
 import androidx.compose.material.icons.outlined.Today
@@ -32,7 +31,6 @@ import com.mavik.vital.ui.theme.VitalTypography
 
 enum class MainTab(val label: String, val icon: ImageVector) {
     Today("Today", Icons.Outlined.Today),
-    History("History", Icons.Outlined.CalendarMonth),
     Insights("Insights", Icons.Outlined.Insights),
     Settings("Settings", Icons.Outlined.Settings),
 }

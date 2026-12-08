@@ -10,6 +10,8 @@ import androidx.health.connect.client.permission.HealthPermission
 import androidx.health.connect.client.records.StepsRecord
 import androidx.health.connect.client.request.AggregateRequest
 import androidx.health.connect.client.time.TimeRangeFilter
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.withContext
 import java.time.LocalDate
 import java.time.ZoneId
 
@@ -58,27 +60,28 @@ class HealthConnectStepsReader(
      * Local-day aggregate. Returns null when Health Connect is unavailable, permission
      * is missing, or the call fails — callers treat that as "skip, keep existing".
      */
-    suspend fun stepsFor(day: LocalDate, zone: ZoneId = ZoneId.systemDefault()): Long? {
-        val client = clientOrNull() ?: return null
-        if (!hasPermission()) return null
-        val start = day.atStartOfDay(zone).toInstant()
-        val end = day.plusDays(1).atStartOfDay(zone).toInstant()
-        return try {
-            val result = client.aggregate(
-                AggregateRequest(
-                    metrics = setOf(StepsRecord.COUNT_TOTAL),
-                    timeRangeFilter = TimeRangeFilter.between(start, end),
-                ),
-            )
-            result[StepsRecord.COUNT_TOTAL] ?: 0L
-        } catch (e: SecurityException) {
-            Log.w(TAG, "Steps permission revoked", e)
-            null
-        } catch (e: Exception) {
-            Log.e(TAG, "Steps aggregate failed", e)
-            null
+    suspend fun stepsFor(day: LocalDate, zone: ZoneId = ZoneId.systemDefault()): Long? =
+        withContext(Dispatchers.IO) {
+            val client = clientOrNull() ?: return@withContext null
+            if (!hasPermission()) return@withContext null
+            val start = day.atStartOfDay(zone).toInstant()
+            val end = day.plusDays(1).atStartOfDay(zone).toInstant()
+            try {
+                val result = client.aggregate(
+                    AggregateRequest(
+                        metrics = setOf(StepsRecord.COUNT_TOTAL),
+                        timeRangeFilter = TimeRangeFilter.between(start, end),
+                    ),
+                )
+                result[StepsRecord.COUNT_TOTAL] ?: 0L
+            } catch (e: SecurityException) {
+                Log.w(TAG, "Steps permission revoked", e)
+                null
+            } catch (e: Exception) {
+                Log.e(TAG, "Steps aggregate failed", e)
+                null
+            }
         }
-    }
 
     companion object {
         private const val TAG = "Vital"

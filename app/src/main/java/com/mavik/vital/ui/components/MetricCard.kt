@@ -1,5 +1,6 @@
 package com.mavik.vital.ui.components
 
+import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
@@ -28,6 +29,9 @@ import androidx.compose.material.icons.outlined.Smartphone
 import androidx.compose.material.icons.outlined.WaterDrop
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.runtime.getValue
+import com.mavik.vital.ui.theme.VitalMotion
+import com.mavik.vital.ui.theme.vitalTween
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -155,13 +159,18 @@ fun CardCaption(text: String, modifier: Modifier = Modifier) {
     Text(text, style = VitalTypography.caption, color = LocalVitalColors.current.ink3, modifier = modifier)
 }
 
-/** A thin 4 dp progress bar in the metric colour. */
+/** A thin 4 dp progress bar in the metric colour. Width animates with [VitalMotion.EmphasizedMs]. */
 @Composable
 fun ProgressBar(
     progress: Float,
     color: Color,
     modifier: Modifier = Modifier,
 ) {
+    val animated by animateFloatAsState(
+        targetValue = progress.coerceIn(0f, 1f),
+        animationSpec = vitalTween(VitalMotion.EmphasizedMs),
+        label = "progress",
+    )
     Box(
         modifier = modifier
             .fillMaxWidth()
@@ -170,7 +179,7 @@ fun ProgressBar(
     ) {
         Box(
             modifier = Modifier
-                .fillMaxWidth(progress.coerceIn(0f, 1f))
+                .fillMaxWidth(animated)
                 .fillMaxHeight()
                 .background(color, RoundedCornerShape(2.dp)),
         )
