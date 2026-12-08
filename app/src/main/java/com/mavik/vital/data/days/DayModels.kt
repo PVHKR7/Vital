@@ -9,6 +9,7 @@ data class BpReading(val sys: Int, val dia: Int, val pulse: Int, val at: Timesta
 data class WaterEntry(val ml: Int, val at: Timestamp?)
 data class CountValue(val count: Int, val source: String, val updatedAt: Timestamp?)
 data class MinutesValue(val minutes: Int, val source: String, val updatedAt: Timestamp?)
+data class FoodValue(val cleanScore: Int, val proteinG: Int?)
 
 /** A single day document (users/{uid}/days/{yyyy-MM-dd}). */
 data class DayData(
@@ -21,6 +22,14 @@ data class DayData(
     val waterTotalMl: Int = 0,
     val waterLog: List<WaterEntry> = emptyList(),
     val screenTime: MinutesValue? = null,
+    val mood: Int? = null,
+    val energy: Int? = null,
+    val stress: Int? = null,
+    val food: FoodValue? = null,
+    val outdoorMinutes: Int? = null,
+    val habits: Map<String, Boolean> = emptyMap(),
+    val medicines: Map<String, Boolean> = emptyMap(),
+    val journal: String? = null,
 )
 
 /** Average of a session's readings, or null when empty. */
@@ -41,9 +50,10 @@ fun DocumentSnapshot.toDayData(): DayData {
     val water = get("water") as? Map<*, *>
     val steps = get("steps") as? Map<*, *>
     val screenTime = get("screenTime") as? Map<*, *>
+    val food = get("food") as? Map<*, *>
 
     return DayData(
-        date = get("date") as? String ?: "",
+        date = get("date") as? String ?: id,
         morningWeight = (weight?.get("morning") as? Map<*, *>)?.toWeightValue(),
         nightWeight = (weight?.get("night") as? Map<*, *>)?.toWeightValue(),
         morningBp = (bp?.get("morning") as? List<*>)?.mapNotNull { (it as? Map<*, *>)?.toBpReading() } ?: emptyList(),
@@ -52,6 +62,14 @@ fun DocumentSnapshot.toDayData(): DayData {
         waterTotalMl = (water?.get("totalMl") as? Number)?.toInt() ?: 0,
         waterLog = (water?.get("log") as? List<*>)?.mapNotNull { (it as? Map<*, *>)?.toWaterEntry() } ?: emptyList(),
         screenTime = screenTime?.toMinutesValue(),
+        mood = (get("mood") as? Number)?.toInt(),
+        energy = (get("energy") as? Number)?.toInt(),
+        stress = (get("stress") as? Number)?.toInt(),
+        food = food?.toFoodValue(),
+        outdoorMinutes = (get("outdoorMinutes") as? Number)?.toInt(),
+        habits = (get("habits") as? Map<*, *>)?.toBoolMap().orEmpty(),
+        medicines = (get("medicines") as? Map<*, *>)?.toBoolMap().orEmpty(),
+        journal = getString("journal"),
     )
 }
 
@@ -83,3 +101,17 @@ private fun Map<*, *>.toMinutesValue() = MinutesValue(
     source = get("source") as? String ?: "manual",
     updatedAt = get("updatedAt") as? Timestamp,
 )
+
+private fun Map<*, *>.toFoodValue(): FoodValue? {
+    val score = (get("cleanScore") as? Number)?.toInt() ?: return null
+    return FoodValue(cleanScore = score, proteinG = (get("proteinG") as? Number)?.toInt())
+}
+
+private fun Map<*, *>.toBoolMap(): Map<String, Boolean> = entries.mapNotNull { (k, v) ->
+    val key = k as? String ?: return@mapNotNull null
+    val bool = when (v) {
+        is Boolean -> v
+        else -> return@mapNotNull null
+    }
+    key to bool
+}.toMap()

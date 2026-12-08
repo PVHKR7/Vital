@@ -4,6 +4,7 @@ import android.content.Context
 import com.google.firebase.auth.FirebaseAuth
 import com.google.firebase.firestore.FirebaseFirestore
 import com.mavik.vital.data.auth.AuthRepository
+import com.mavik.vital.data.checklist.ChecklistRepository
 import com.mavik.vital.data.days.DayRepository
 import com.mavik.vital.data.health.HealthConnectStepsReader
 import com.mavik.vital.data.metrics.MetricsSync
@@ -12,24 +13,22 @@ import com.mavik.vital.data.sleep.SleepNotifier
 import com.mavik.vital.data.sleep.SleepPrefs
 import com.mavik.vital.data.sleep.SleepRepository
 import com.mavik.vital.data.usage.UsageStatsScreenTimeReader
+import com.mavik.vital.data.workouts.WorkoutRepository
 
 /**
  * Manual dependency container (no DI framework). Instantiated once in [com.mavik.vital.VitalApplication].
  */
 class AppContainer(context: Context) {
     private val appContext = context.applicationContext
+    private val firestore by lazy { FirebaseFirestore.getInstance() }
 
     val authRepository: AuthRepository by lazy {
         AuthRepository(FirebaseAuth.getInstance(), appContext)
     }
 
-    val dayRepository: DayRepository by lazy {
-        DayRepository(FirebaseFirestore.getInstance())
-    }
+    val dayRepository: DayRepository by lazy { DayRepository(firestore) }
 
-    val sleepRepository: SleepRepository by lazy {
-        SleepRepository(FirebaseFirestore.getInstance())
-    }
+    val sleepRepository: SleepRepository by lazy { SleepRepository(firestore) }
 
     val sleepPrefs: SleepPrefs by lazy { SleepPrefs(appContext) }
 
@@ -48,4 +47,14 @@ class AppContainer(context: Context) {
     val metricsSync: MetricsSync by lazy {
         MetricsSync(dayRepository, healthConnectStepsReader, usageStatsScreenTimeReader)
     }
+
+    val habitRepository: ChecklistRepository by lazy {
+        ChecklistRepository(firestore, ChecklistRepository.HABITS)
+    }
+
+    val medicineRepository: ChecklistRepository by lazy {
+        ChecklistRepository(firestore, ChecklistRepository.MEDICINES)
+    }
+
+    val workoutRepository: WorkoutRepository by lazy { WorkoutRepository(firestore) }
 }

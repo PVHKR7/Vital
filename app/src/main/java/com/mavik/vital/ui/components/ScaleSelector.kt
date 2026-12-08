@@ -62,3 +62,7 @@ fun ScaleSelector(
 }
 
 val SleepQualityWords = listOf("Poor", "Restless", "Okay", "Good", "Great")
+val MoodWords = listOf("Low", "Meh", "Okay", "Good", "Great")
+val EnergyWords = listOf("Drained", "Low", "Okay", "Good", "Full")
+val StressWords = listOf("Calm", "Mild", "Some", "High", "Very high")
+val FoodCleanWords = listOf("Junk", "Off", "Okay", "Clean", "Great")

@@ -8,6 +8,7 @@ import kotlinx.coroutines.channels.awaitClose
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.callbackFlow
 import kotlinx.coroutines.tasks.await
+import java.time.LocalDate
 
 /**
  * Reads and writes a single day document at users/{uid}/days/{yyyy-MM-dd}.
@@ -138,4 +139,63 @@ class DayRepository(
             ),
         ),
     )
+
+    suspend fun setMoodEnergyStress(uid: String, dayKey: String, mood: Int?, energy: Int?, stress: Int?) {
+        val fields = buildMap<String, Any> {
+            if (mood != null) put("mood", mood.coerceIn(1, 5))
+            if (energy != null) put("energy", energy.coerceIn(1, 5))
+            if (stress != null) put("stress", stress.coerceIn(1, 5))
+        }
+        if (fields.isEmpty()) return
+        merge(uid, dayKey, fields)
+    }
+
+    suspend fun setFood(uid: String, dayKey: String, cleanScore: Int, proteinG: Int?) {
+        val food = buildMap<String, Any> {
+            put("cleanScore", cleanScore.coerceIn(1, 5))
+            if (proteinG != null) put("proteinG", proteinG.coerceAtLeast(0))
+        }
+        merge(uid, dayKey, mapOf("food" to food))
+    }
+
+    suspend fun setOutdoorMinutes(uid: String, dayKey: String, minutes: Int) = merge(
+        uid, dayKey,
+        mapOf("outdoorMinutes" to minutes.coerceAtLeast(0)),
+    )
+
+    suspend fun setJournal(uid: String, dayKey: String, text: String) = merge(
+        uid, dayKey,
+        mapOf("journal" to text),
+    )
+
+    /** Habits or medicines checkmark for one item on one day. */
+    suspend fun setChecklistChecked(
+        uid: String,
+        dayKey: String,
+        field: String,
+        itemId: String,
+        checked: Boolean,
+    ) = merge(uid, dayKey, mapOf(field to mapOf(itemId to checked)))
+
+    /**
+     * Recent day docs for streak maths (inclusive). Sorted by date ascending.
+     * Relies on the `date` field written with every merge.
+     */
+    fun observeDaysInRange(uid: String, start: LocalDate, end: LocalDate): Flow<List<DayData>> = callbackFlow {
+        val registration = firestore.collection("users").document(uid).collection("days")
+            .whereGreaterThanOrEqualTo("date", start.toString())
+            .whereLessThanOrEqualTo("date", end.toString())
+            .addSnapshotListener { snapshot, error ->
+                if (error != null) {
+                    close(error)
+                    return@addSnapshotListener
+                }
+                val days = snapshot?.documents
+                    ?.mapNotNull { it.toDayData() }
+                    ?.sortedBy { it.date }
+                    .orEmpty()
+                trySend(days)
+            }
+        awaitClose { registration.remove() }
+    }
 }
