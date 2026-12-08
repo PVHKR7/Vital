@@ -52,6 +52,7 @@ class SettingsViewModel(
     private val screenTimeReader: UsageStatsScreenTimeReader,
     private val aiPrefs: AiPrefs,
     private val aiClientFactory: AiClientFactory,
+    private val accountDeleter: com.mavik.vital.data.account.AccountDeleter,
     private val doSignOut: () -> Unit,
 ) : ViewModel() {
 
@@ -208,6 +209,30 @@ class SettingsViewModel(
 
     fun signOut() = doSignOut()
 
+    private val _deleting = MutableStateFlow(false)
+    val deleting: StateFlow<Boolean> = _deleting.asStateFlow()
+    private val _deleteMessage = MutableStateFlow<String?>(null)
+    val deleteMessage: StateFlow<String?> = _deleteMessage.asStateFlow()
+
+    fun clearDeleteMessage() { _deleteMessage.value = null }
+
+    /** Re-confirms the Google account, then wipes cloud data, phone data and the account. */
+    fun deleteAccountAndData() {
+        if (_deleting.value) return
+        _deleting.value = true
+        _deleteMessage.value = null
+        viewModelScope.launch {
+            try {
+                when (val r = accountDeleter.deleteEverything(uid)) {
+                    is com.mavik.vital.data.account.AccountDeleter.Result.Failed -> _deleteMessage.value = r.message
+                    else -> Unit // Done: auth state change returns the app to the sign-in screen.
+                }
+            } finally {
+                _deleting.value = false
+            }
+        }
+    }
+
     private fun save(transform: (Profile) -> Profile) {
         write {
             val next = transform(profile.value)
@@ -244,6 +269,7 @@ class SettingsViewModel(
                     screenTimeReader = container.usageStatsScreenTimeReader,
                     aiPrefs = container.aiPrefs,
                     aiClientFactory = container.aiClientFactory,
+                    accountDeleter = container.accountDeleter,
                     doSignOut = { container.authRepository.signOut() },
                 )
             }

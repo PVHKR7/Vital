@@ -23,6 +23,7 @@ import com.mavik.vital.data.sleep.SleepPrefs
 import com.mavik.vital.data.sleep.SleepRepository
 import com.mavik.vital.data.usage.UsageStatsScreenTimeReader
 import com.mavik.vital.data.workouts.WorkoutRepository
+import com.mavik.vital.data.account.AccountDeleter
 import com.mavik.vital.domain.ai.AiClientFactory
 import com.mavik.vital.domain.ai.createSharedOkHttpClient
 
@@ -78,6 +79,10 @@ class AppContainer(context: Context) {
     val workoutRepository: WorkoutRepository by lazy { WorkoutRepository(firestore) }
 
     val photoStore: PhotoStore by lazy { PhotoStore(appContext) }
+
+    val accountDeleter: AccountDeleter by lazy {
+        AccountDeleter(appContext, firestore, authRepository, photoStore, aiPrefs, sleepPrefs)
+    }
 
     val aiPrefs: AiPrefs by lazy { AiPrefs(appContext) }
 

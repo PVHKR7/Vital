@@ -31,37 +31,51 @@ class AuthRepository(
         }
     }
 
+    /** Shows the Google account picker and returns a Firebase credential for it. */
+    private suspend fun googleFirebaseCredential(): com.google.firebase.auth.AuthCredential {
+        val googleIdOption = GetGoogleIdOption.Builder()
+            .setFilterByAuthorizedAccounts(false)
+            .setServerClientId(GOOGLE_WEB_CLIENT_ID)
+            .build()
+        val request = GetCredentialRequest.Builder().addCredentialOption(googleIdOption).build()
+        val credential = credentialManager.getCredential(context = appContext, request = request).credential
+        check(
+            credential is CustomCredential &&
+                credential.type == GoogleIdTokenCredential.TYPE_GOOGLE_ID_TOKEN_CREDENTIAL,
+        ) { "Unexpected credential type: ${credential.type}" }
+        val googleIdToken = GoogleIdTokenCredential.createFrom(credential.data)
+        return GoogleAuthProvider.getCredential(googleIdToken.idToken, null)
+    }
+
     /** Google Sign-In via Credential Manager, then Firebase credential exchange. */
     suspend fun signInWithGoogle(): Result<FirebaseUser> {
         return try {
-            val googleIdOption = GetGoogleIdOption.Builder()
-                .setFilterByAuthorizedAccounts(false)
-                .setServerClientId(GOOGLE_WEB_CLIENT_ID)
-                .build()
-
-            val request = GetCredentialRequest.Builder()
-                .addCredentialOption(googleIdOption)
-                .build()
-
-            val response = credentialManager.getCredential(context = appContext, request = request)
-            val credential = response.credential
-
-            if (credential is CustomCredential &&
-                credential.type == GoogleIdTokenCredential.TYPE_GOOGLE_ID_TOKEN_CREDENTIAL
-            ) {
-                val googleIdToken = GoogleIdTokenCredential.createFrom(credential.data)
-                val firebaseCredential = GoogleAuthProvider.getCredential(googleIdToken.idToken, null)
-                val user = auth.signInWithCredential(firebaseCredential).await().user
-                user?.let { Result.success(it) }
-                    ?: Result.failure(IllegalStateException("Sign-in completed without a user"))
-            } else {
-                Result.failure(IllegalStateException("Unexpected credential type: ${credential.type}"))
-            }
+            val user = auth.signInWithCredential(googleFirebaseCredential()).await().user
+            user?.let { Result.success(it) }
+                ?: Result.failure(IllegalStateException("Sign-in completed without a user"))
         } catch (e: GetCredentialCancellationException) {
             Result.failure(e)
         } catch (e: Exception) {
             Result.failure(e)
         }
+    }
+
+    /** Asks the user to pick their Google account again (required before deleting the account). */
+    suspend fun reauthenticate(): Result<Unit> = try {
+        val user = auth.currentUser ?: error("Not signed in")
+        user.reauthenticate(googleFirebaseCredential()).await()
+        Result.success(Unit)
+    } catch (e: Exception) {
+        Result.failure(e)
+    }
+
+    /** Permanently deletes the Firebase Auth account. */
+    suspend fun deleteAccount(): Result<Unit> = try {
+        val user = auth.currentUser ?: error("Not signed in")
+        user.delete().await()
+        Result.success(Unit)
+    } catch (e: Exception) {
+        Result.failure(e)
     }
 
     fun signOut() {

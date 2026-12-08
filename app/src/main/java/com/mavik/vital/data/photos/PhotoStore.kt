@@ -19,6 +19,12 @@ class PhotoStore(context: Context) {
     private val appContext = context.applicationContext
     private val root: File = File(appContext.filesDir, "photos").also { it.mkdirs() }
 
+    /** Removes every progress photo from this device. */
+    fun deleteAll() {
+        root.deleteRecursively()
+        root.mkdirs()
+    }
+
     fun dayDir(dateKey: String): File = File(root, dateKey).also { it.mkdirs() }
 
     fun file(dateKey: String, pose: PhotoPose): File = File(dayDir(dateKey), pose.fileName)

@@ -27,6 +27,8 @@ insights, settings + export, body check-ins, AI analysis, smoothness + motion). 
 - Steps: now read from the phone's step sensor (live while Today is open, 15-min background refresh), with
   Health Connect as fallback; the higher number wins and a day's auto count never goes down.
 - Website, Privacy Policy and Terms are published; the app links to them (sign-in line + Settings → Legal).
+- Delete account and data is built (re-authenticates with Google, deletes all `users/{uid}` Firestore
+  collections, local photos/settings, then the Firebase user). Not yet exercised on a real account.
 - Release APK is signed with the **debug keystore** so Google sign-in keeps working (same SHA-1).
 
 ## 4. Problems we hit and how they were fixed
@@ -53,14 +55,13 @@ insights, settings + export, body check-ins, AI analysis, smoothness + motion). 
   needs their own Firebase project and `google-services.json` (their debug SHA-1 differs).
 
 ## 5. What to do next (rough priority)
-1. **Delete my account and data** button in Settings (needed for Play Store; privacy page currently says to
-   ask via GitHub Issues).
-2. Test on the phone: new legal links, live step counting while walking, sign-in text.
-3. Check the sleep card ("4 sessions, 1 m") and the cut-off date header ("Monday, 7 …") — small known glitches.
-4. **iOS app** — announced on the website as the next update. Same Firebase project and data model.
-5. Optional: custom domain (add in repo Settings → Pages; old github.io links keep redirecting), Play Store
+1. Test on the phone: **Delete account and data** (Settings → Account; use a throwaway Google account, it wipes
+   Firestore + local data + the Firebase user), new legal links, live step counting while walking, sign-in text.
+2. Check the sleep card ("4 sessions, 1 m") and the cut-off date header ("Monday, 7 …") — small known glitches.
+3. **iOS app** — announced on the website as the next update. Same Firebase project and data model.
+4. Optional: custom domain (add in repo Settings → Pages; old github.io links keep redirecting), Play Store
    release (one-time $25 developer fee, own release signing key, health-apps declaration, closed test).
-6. Decide whether the AI key/provider setup should be simplified for other users.
+5. Decide whether the AI key/provider setup should be simplified for other users.
 
 ## 6. Handy commands
 ```bash

@@ -73,6 +73,9 @@ fun SettingsScreen(uid: String, container: AppContainer) {
     val permissions by viewModel.permissions.collectAsState()
     val exportMessage by viewModel.exportMessage.collectAsState()
     val exporting by viewModel.exporting.collectAsState()
+    val deleting by viewModel.deleting.collectAsState()
+    val deleteMessage by viewModel.deleteMessage.collectAsState()
+    var showDelete by remember { mutableStateOf(false) }
     val aiSettings by viewModel.aiSettings.collectAsState()
     val aiTestStatus by viewModel.aiTestStatus.collectAsState()
     val aiTesting by viewModel.aiTesting.collectAsState()
@@ -308,6 +311,18 @@ fun SettingsScreen(uid: String, container: AppContainer) {
         }
 
         item {
+            SettingsCard(title = "Account") {
+                Text(
+                    "Permanently delete your account and everything stored about you, on the server and on this phone.",
+                    style = VitalTypography.body,
+                    color = colors.ink2,
+                )
+                Spacer(Modifier.height(12.dp))
+                SecondaryButton(text = "Delete account and data", onClick = { showDelete = true })
+            }
+        }
+
+        item {
             Spacer(Modifier.height(8.dp))
             SecondaryButton(text = "Sign out", onClick = viewModel::signOut)
         }
@@ -355,6 +370,22 @@ fun SettingsScreen(uid: String, container: AppContainer) {
             onRename = viewModel::renameMedicine,
             onArchive = viewModel::archiveMedicine,
             onDismiss = { showMedicines = false },
+        )
+    }
+    if (showDelete) {
+        DeleteAccountDialog(
+            deleting = deleting,
+            onConfirm = viewModel::deleteAccountAndData,
+            onDismiss = { showDelete = false },
+        )
+    }
+    deleteMessage?.let { msg ->
+        AlertDialog(
+            onDismissRequest = viewModel::clearDeleteMessage,
+            containerColor = colors.surface,
+            title = { Text("Account deletion", style = VitalTypography.heading, color = colors.ink) },
+            text = { Text(msg, style = VitalTypography.body, color = colors.ink2) },
+            confirmButton = { TextButton(onClick = viewModel::clearDeleteMessage) { Text("OK") } },
         )
     }
     exportMessage?.let { msg ->

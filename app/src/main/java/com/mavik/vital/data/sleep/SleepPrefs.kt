@@ -43,6 +43,10 @@ class SleepPrefs(context: Context) {
         }
     }
 
+    suspend fun clearAll() {
+        store.edit { it.clear() }
+    }
+
     suspend fun setPendingQuality(id: String?) {
         store.edit { prefs ->
             if (id == null) prefs.remove(PENDING_QUALITY_ID) else prefs[PENDING_QUALITY_ID] = id
