@@ -75,6 +75,11 @@ dependencies {
     // Local prefs (open sleep session id, pending quality prompt)
     implementation(libs.androidx.datastore.preferences)
 
+    // Health Connect steps + Usage Access screen time (M4)
+    implementation(libs.androidx.health.connect)
+    implementation(libs.androidx.work.runtime.ktx)
+    implementation(libs.androidx.lifecycle.runtime.compose)
+
     debugImplementation(libs.androidx.ui.tooling)
 
     testImplementation(libs.junit)

@@ -67,6 +67,58 @@ class DayRepository(
         mapOf("screenTime" to mapOf("minutes" to minutes, "source" to "manual", "updatedAt" to FieldValue.serverTimestamp())),
     )
 
+
+    /**
+     * Writes steps from Health Connect. Skips when the day already has a manual value.
+     * Uses a transaction so a concurrent manual save cannot be overwritten.
+     */
+    suspend fun setStepsFromHealthConnect(uid: String, dayKey: String, count: Int): Boolean {
+        val ref = dayRef(uid, dayKey)
+        return firestore.runTransaction { txn ->
+            val snap = txn.get(ref)
+            val source = (snap.get("steps") as? Map<*, *>)?.get("source") as? String
+            if (source == "manual") return@runTransaction false
+            txn.set(
+                ref,
+                mapOf(
+                    "date" to dayKey,
+                    "updatedAt" to FieldValue.serverTimestamp(),
+                    "steps" to mapOf(
+                        "count" to count,
+                        "source" to "health_connect",
+                        "updatedAt" to FieldValue.serverTimestamp(),
+                    ),
+                ),
+                SetOptions.merge(),
+            )
+            true
+        }.await()
+    }
+
+    /** Writes screen time from Usage Access. Never overwrites a manual value. */
+    suspend fun setScreenTimeFromUsageStats(uid: String, dayKey: String, minutes: Int): Boolean {
+        val ref = dayRef(uid, dayKey)
+        return firestore.runTransaction { txn ->
+            val snap = txn.get(ref)
+            val source = (snap.get("screenTime") as? Map<*, *>)?.get("source") as? String
+            if (source == "manual") return@runTransaction false
+            txn.set(
+                ref,
+                mapOf(
+                    "date" to dayKey,
+                    "updatedAt" to FieldValue.serverTimestamp(),
+                    "screenTime" to mapOf(
+                        "minutes" to minutes,
+                        "source" to "usage_stats",
+                        "updatedAt" to FieldValue.serverTimestamp(),
+                    ),
+                ),
+                SetOptions.merge(),
+            )
+            true
+        }.await()
+    }
+
     suspend fun addWater(uid: String, dayKey: String, ml: Int, at: Timestamp) = merge(
         uid, dayKey,
         mapOf(

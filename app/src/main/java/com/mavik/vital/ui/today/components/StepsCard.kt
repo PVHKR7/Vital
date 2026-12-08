@@ -3,6 +3,7 @@ package com.mavik.vital.ui.today.components
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -12,17 +13,25 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
 import com.mavik.vital.data.DefaultGoals
 import com.mavik.vital.data.days.CountValue
+import com.mavik.vital.data.health.HealthConnectStatus
 import com.mavik.vital.ui.components.MetricCard
 import com.mavik.vital.ui.components.NumberField
 import com.mavik.vital.ui.components.PrimaryButton
+import com.mavik.vital.ui.components.SecondaryButton
 import com.mavik.vital.ui.components.VitalSheet
+import com.mavik.vital.ui.theme.LocalVitalColors
 import com.mavik.vital.ui.theme.Metric
+import com.mavik.vital.ui.theme.VitalTypography
+import com.mavik.vital.ui.today.StepsAccess
 import com.mavik.vital.ui.util.formatInt
 
 @Composable
 fun StepsCard(
     steps: CountValue?,
+    access: StepsAccess,
     onSave: (Int) -> Unit,
+    onRequestHealthConnect: () -> Unit,
+    onInstallHealthConnect: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
     var showSheet by remember { mutableStateOf(false) }
@@ -46,16 +55,70 @@ fun StepsCard(
     }
 
     if (showSheet) {
-        StepsSheet(steps?.count, onSave) { showSheet = false }
+        StepsSheet(
+            current = steps?.count,
+            access = access,
+            onSave = onSave,
+            onRequestHealthConnect = onRequestHealthConnect,
+            onInstallHealthConnect = onInstallHealthConnect,
+            onDismiss = { showSheet = false },
+        )
     }
 }
 
 @Composable
-private fun StepsSheet(current: Int?, onSave: (Int) -> Unit, onDismiss: () -> Unit) {
+private fun StepsSheet(
+    current: Int?,
+    access: StepsAccess,
+    onSave: (Int) -> Unit,
+    onRequestHealthConnect: () -> Unit,
+    onInstallHealthConnect: () -> Unit,
+    onDismiss: () -> Unit,
+) {
     var text by remember { mutableStateOf(current?.toString() ?: "") }
+    val colors = LocalVitalColors.current
 
     VitalSheet(title = "Steps", onDismiss = onDismiss) {
         NumberField(text, { text = it.filter(Char::isDigit) }, label = "Steps today", modifier = Modifier.fillMaxWidth())
+        Spacer(Modifier.height(12.dp))
+        when {
+            access.status is HealthConnectStatus.Available && !access.hasPermission -> {
+                Text(
+                    "Or pull today's total from Health Connect.",
+                    style = VitalTypography.label,
+                    color = colors.ink2,
+                )
+                Spacer(Modifier.height(8.dp))
+                SecondaryButton("Use Health Connect", onClick = {
+                    onRequestHealthConnect()
+                    onDismiss()
+                })
+            }
+            access.status is HealthConnectStatus.NotInstalled ||
+                access.status is HealthConnectStatus.NeedsUpdate -> {
+                val label = if (access.status is HealthConnectStatus.NeedsUpdate) {
+                    "Health Connect needs an update before steps can sync."
+                } else {
+                    "Health Connect isn't installed. Install it to sync steps automatically."
+                }
+                Text(label, style = VitalTypography.label, color = colors.ink2)
+                Spacer(Modifier.height(8.dp))
+                SecondaryButton(
+                    if (access.status is HealthConnectStatus.NeedsUpdate) "Update Health Connect" else "Install Health Connect",
+                    onClick = {
+                        onInstallHealthConnect()
+                        onDismiss()
+                    },
+                )
+            }
+            access.hasPermission -> {
+                Text(
+                    "Syncing from Health Connect when available. Saving here switches to a manual value.",
+                    style = VitalTypography.label,
+                    color = colors.ink2,
+                )
+            }
+        }
         Spacer(Modifier.height(20.dp))
         PrimaryButton(
             text = "Save",
