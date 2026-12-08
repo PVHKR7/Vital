@@ -10,6 +10,7 @@ Warm, calm, paper-like — a well-kept notebook, not a sci-fi dashboard.
 - **Download:** [latest APK](https://github.com/PVHKR7/Vital/releases/latest/download/Vital.apk)
 - **iOS:** coming next — the iPhone app is the next update.
 - **Package:** `com.mavik.vital`
+- **Project notes (history, problems, next steps):** see `docs/PROJECT_NOTES.md`
 - **Build spec:** see `AGENTS.md`
 - **Design system:** see `DESIGN.md` (source of truth for colour, type, components) and `design/preview.html` (visual reference).
 
