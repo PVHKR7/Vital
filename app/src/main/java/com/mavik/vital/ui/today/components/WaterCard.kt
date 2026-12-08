@@ -1,5 +1,7 @@
 package com.mavik.vital.ui.today.components
 
+import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.animation.core.spring
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
@@ -16,6 +18,9 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.hapticfeedback.HapticFeedbackType
+import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import com.mavik.vital.data.DefaultGoals
@@ -29,6 +34,7 @@ import com.mavik.vital.ui.components.ProgressBar
 import com.mavik.vital.ui.components.VitalSheet
 import com.mavik.vital.ui.theme.LocalMetricColors
 import com.mavik.vital.ui.theme.Metric
+import com.mavik.vital.ui.theme.VitalMotion
 import com.mavik.vital.ui.theme.VitalTypography
 import com.mavik.vital.ui.util.formatTime
 import com.mavik.vital.ui.util.formatWater
@@ -78,11 +84,31 @@ fun WaterCard(
 @Composable
 private fun Pill(label: String, modifier: Modifier = Modifier, onClick: () -> Unit) {
     val colors = LocalMetricColors.current
+    val haptics = LocalHapticFeedback.current
+    var pressed by remember { mutableStateOf(false) }
+    val scale by animateFloatAsState(
+        targetValue = if (pressed) 0.96f else 1f,
+        animationSpec = spring(
+            dampingRatio = VitalMotion.pressSpringDamping,
+            stiffness = VitalMotion.pressSpringStiffness,
+        ),
+        label = "waterPress",
+        finishedListener = { if (pressed) pressed = false },
+    )
     Surface(
-        onClick = onClick,
+        onClick = {
+            pressed = true
+            haptics.performHapticFeedback(HapticFeedbackType.TextHandleMove)
+            onClick()
+        },
         shape = RoundedCornerShape(50),
         color = colors.tint(Metric.WATER),
-        modifier = modifier.height(40.dp),
+        modifier = modifier
+            .height(40.dp)
+            .graphicsLayer {
+                scaleX = scale
+                scaleY = scale
+            },
     ) {
         Row(horizontalArrangement = Arrangement.Center, verticalAlignment = Alignment.CenterVertically) {
             Text(

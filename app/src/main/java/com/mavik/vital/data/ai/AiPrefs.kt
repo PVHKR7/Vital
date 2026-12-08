@@ -50,6 +50,8 @@ object AiUrlPresets {
     const val OPENAI = "https://api.openai.com/v1"
     const val ANTHROPIC = "https://api.anthropic.com"
     const val OPENROUTER = "https://openrouter.ai/api/v1"
+    /** NVIDIA NIM / build.nvidia.com OpenAI-compatible endpoint. */
+    const val NVIDIA = "https://integrate.api.nvidia.com/v1"
 }
 
 fun normalizeBaseUrl(raw: String): String {

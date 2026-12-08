@@ -228,9 +228,41 @@ Sentence case everywhere. No ALL CAPS except 2–3 letter units if needed.
 
 ## 7. Motion
 
-- Default duration 200 ms, standard easing. Sheets 300 ms.
-- Progress bars animate their width on change (300 ms). Numbers do **not** count up/animate.
-- No bouncing, no parallax, no looping animations. Respect the system "remove animations" setting.
+Motion is **small, quick and calm** — it explains what changed, it never performs. If you notice the
+animation itself, it is too much.
+
+**Tokens** (put them in `ui/theme/Motion.kt`, use nothing else)
+| Token | Value | Use |
+|---|---|---|
+| `fast` | 150 ms | colour/opacity changes, checkbox, number crossfade |
+| `standard` | 220 ms | most things: content size, scale selector, tab crossfade |
+| `emphasized` | 320 ms | screen push/pop, date switch, sheets |
+| Easing | `FastOutSlowInEasing` (standard); `LinearOutSlowInEasing` for things entering; `FastOutLinearInEasing` for leaving |
+| Springs | press feedback only: `spring(dampingRatio = 1f, stiffness = StiffnessMediumLow)` — critically damped, **no bounce** |
+
+**Where motion goes**
+| Place | Motion |
+|---|---|
+| Bottom-tab switch | Crossfade `standard`. No sliding between tabs. |
+| Pushed screens (Body, Check-in, History day, Settings sub-pages) | Enter: fade in + slide up 24 dp, `emphasized`. Exit/back: fade out + slide down 24 dp. |
+| Today date switch (arrows or date picker) | Day content slides ⅛ of the width + fades, `emphasized`; going back in time slides in from the left, forward from the right. The date header text crossfades. |
+| First load | Cards show static `surfaceSunken` placeholder blocks the same size as the real content, then crossfade (`standard`) to the content. Nothing jumps or reflows. **No shimmer.** |
+| Card values | When a value changes, the number crossfades (`fast`). Numbers never count up. Card height changes use `animateContentSize(standard)`. |
+| Progress bars | Width animates `emphasized` (also on first appearance, from 0). |
+| Water quick-add | Button presses down to 0.96 scale with the no-bounce spring; bar grows; light haptic tick. |
+| Sleep toggle | Card background colour animates surface ↔ dusk over 400 ms; moon/sun icon crossfades; light haptic. |
+| 1–5 scale | The selected pill **slides** to the new segment (`standard`); text colour fades. Haptic tick. |
+| Checklists | Check fills with `fast`; the label fades to `ink2`. Haptic tick. Adding/archiving a row: `Modifier.animateItem()`. |
+| Workouts list | `animateItem()` for add/remove/reorder. |
+| Body check-in steps | Next/previous site: content slides horizontally (`emphasized`); the highlighted site on the body figure fades between sites. |
+| Charts | Range switch (7D/30D/…): Vico's own model-change animation, max `emphasized`; no draw-on line animations. |
+| Bottom sheets / dialogs | Material 3 defaults. |
+| AI analysis | Thin indeterminate bar while loading; result crossfades in. No typing effect. |
+
+**Never:** bounce/overshoot, parallax, looping or idle animations, confetti, counting numbers, animations longer than
+400 ms, or any animation that blocks input. If the user has turned animations off
+(`Settings.Global.ANIMATOR_DURATION_SCALE == 0`), every transition snaps instantly.
+Haptics use `HapticFeedbackType` (light ticks only, never on scroll).
 
 ---
 

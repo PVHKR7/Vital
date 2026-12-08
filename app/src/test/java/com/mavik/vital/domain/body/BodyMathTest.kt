@@ -104,6 +104,9 @@ class BodyMathTest {
             checkInDueStatus(LocalDate.of(2026, 11, 28), 15, today),
         )
         assertTrue(checkInDueStatus(LocalDate.of(2026, 11, 1), 15, today) is CheckInDueStatus.Overdue)
+        // Waiting period is not "due" — check-in is every 15/30 days, not daily.
+        assertFalse(checkInDueStatus(LocalDate.of(2026, 11, 28), 15, today).isDue)
+        assertTrue(checkInDueStatus(LocalDate.of(2026, 11, 23), 15, today).isDue)
     }
 
     @Test

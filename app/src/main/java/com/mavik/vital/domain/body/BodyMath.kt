@@ -94,6 +94,10 @@ sealed interface CheckInDueStatus {
     data object DueToday : CheckInDueStatus
     data class InDays(val days: Int) : CheckInDueStatus
     data class Overdue(val days: Int) : CheckInDueStatus
+
+    /** True only when a new check-in should be started (not during the waiting period). */
+    val isDue: Boolean
+        get() = this is FirstDue || this is DueToday || this is Overdue
 }
 
 /**

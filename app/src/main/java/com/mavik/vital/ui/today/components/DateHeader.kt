@@ -48,7 +48,7 @@ fun DateHeader(
     val title = date.format(DateTimeFormatter.ofPattern("EEEE, d MMM", Locale.getDefault()))
 
     Row(
-        modifier = Modifier.fillMaxWidth().padding(top = 8.dp, bottom = 6.dp),
+        modifier = Modifier.fillMaxWidth().padding(bottom = 4.dp),
         verticalAlignment = Alignment.Bottom,
     ) {
         Column(Modifier.weight(1f)) {
