@@ -35,6 +35,7 @@ import androidx.compose.material3.TextButton
 import androidx.compose.material3.rememberDatePickerState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.key
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -80,20 +81,22 @@ fun TodayScreen(
     uid: String,
     container: AppContainer,
     initialDayKey: String? = null,
+    tabActive: Boolean = true,
     onStartCheckIn: () -> Unit = {},
 ) {
-    val viewModel: TodayViewModel = viewModel(key = uid, factory = TodayViewModel.factory(uid, container))
+    val viewModel: TodayViewModel = viewModel(key = "today-$uid", factory = TodayViewModel.factory(uid, container))
     LaunchedEffect(initialDayKey) {
         initialDayKey?.let { runCatching { LocalDate.parse(it) }.getOrNull()?.let(viewModel::goToDate) }
     }
     val dayKey by viewModel.dayKey.collectAsStateWithLifecycle()
     val day by viewModel.dayData.collectAsStateWithLifecycle()
+    val daysByKey by viewModel.daysByKey.collectAsStateWithLifecycle()
+    val sleepByKey by viewModel.sleepByKey.collectAsStateWithLifecycle()
+    val workoutsByKey by viewModel.workoutsByKey.collectAsStateWithLifecycle()
     val openSleep by viewModel.openSleep.collectAsStateWithLifecycle()
-    val sleepSessions by viewModel.sleepSessions.collectAsStateWithLifecycle()
     val pendingQuality by viewModel.pendingQuality.collectAsStateWithLifecycle()
     val stepsAccess by viewModel.stepsAccess.collectAsStateWithLifecycle()
     val screenTimeAccess by viewModel.screenTimeAccess.collectAsStateWithLifecycle()
-    val workouts by viewModel.workouts.collectAsStateWithLifecycle()
     val habits by viewModel.habits.collectAsStateWithLifecycle()
     val medicines by viewModel.medicines.collectAsStateWithLifecycle()
     val habitStreaks by viewModel.habitStreaks.collectAsStateWithLifecycle()
@@ -119,9 +122,21 @@ fun TodayScreen(
         viewModel.onHealthConnectPermissionResult(granted)
     }
 
+    val activityRecognitionLauncher = rememberLauncherForActivityResult(
+        contract = androidx.activity.result.contract.ActivityResultContracts.RequestPermission(),
+    ) { viewModel.refreshAutoMetrics() }
+    LaunchedEffect(Unit) {
+        viewModel.onScreenVisible()
+        if (viewModel.needsActivityRecognition()) {
+            activityRecognitionLauncher.launch(android.Manifest.permission.ACTIVITY_RECOGNITION)
+        }
+    }
     LifecycleResumeEffect(uid) {
         viewModel.onScreenVisible()
-        onPauseOrDispose { }
+        onPauseOrDispose { viewModel.onScreenHidden() }
+    }
+    LaunchedEffect(tabActive) {
+        if (tabActive) viewModel.onScreenVisible() else viewModel.onScreenHidden()
     }
 
     val onQuickAddWater: (Int) -> Unit = { ml ->
@@ -195,18 +210,22 @@ fun TodayScreen(
                 label = "daySwitch",
                 modifier = Modifier.fillMaxSize(),
             ) { animatedDayKey ->
-                @Suppress("UNUSED_EXPRESSION")
-                animatedDayKey
-                LazyColumn(
-                    modifier = Modifier.fillMaxSize(),
-                    contentPadding = PaddingValues(top = 4.dp, bottom = 24.dp),
-                    verticalArrangement = Arrangement.spacedBy(12.dp),
-                ) {
-                    item(key = "sleep", contentType = "sleep") {
+                // Prefer cache for this key so date switches never blank while Firestore catches up.
+                val contentDay = daysByKey[animatedDayKey]
+                    ?: day?.takeIf { it.date == animatedDayKey }
+                val contentSleep = sleepByKey[animatedDayKey].orEmpty()
+                val contentWorkouts = workoutsByKey[animatedDayKey].orEmpty()
+                key(animatedDayKey) {
+                    LazyColumn(
+                        modifier = Modifier.fillMaxSize(),
+                        contentPadding = PaddingValues(top = 4.dp, bottom = 24.dp),
+                        verticalArrangement = Arrangement.spacedBy(12.dp),
+                    ) {
+                    item(key = "$animatedDayKey-sleep", contentType = "sleep") {
                         SleepSection(
-                            date = LocalDate.parse(dayKey),
+                            date = LocalDate.parse(animatedDayKey),
                             openSession = openSleep,
-                            sessions = sleepSessions,
+                            sessions = contentSleep,
                             pendingQuality = pendingQuality,
                             onSetSleeping = viewModel::setSleeping,
                             onRate = viewModel::rateSleep,
@@ -215,30 +234,30 @@ fun TodayScreen(
                             onAdd = viewModel::addSleep,
                         )
                     }
-                    item(key = "weight", contentType = "card") {
+                    item(key = "$animatedDayKey-weight", contentType = "card") {
                         WeightCard(
-                            morning = day?.morningWeight,
-                            night = day?.nightWeight,
+                            morning = contentDay?.morningWeight,
+                            night = contentDay?.nightWeight,
                             onSaveMorning = { viewModel.setWeight("morning", it) },
                             onSaveNight = { viewModel.setWeight("night", it) },
                         )
                     }
-                    item(key = "bp", contentType = "card") {
+                    item(key = "$animatedDayKey-bp", contentType = "card") {
                         BpCard(
-                            morning = day?.morningBp.orEmpty(),
-                            evening = day?.eveningBp.orEmpty(),
+                            morning = contentDay?.morningBp.orEmpty(),
+                            evening = contentDay?.eveningBp.orEmpty(),
                             onAddReading = { session, sys, dia, pulse ->
                                 viewModel.addBpReading(session, sys, dia, pulse)
                             },
                         )
                     }
-                    item(key = "steps-screen", contentType = "pair") {
+                    item(key = "$animatedDayKey-steps-screen", contentType = "pair") {
                         Row(
                             modifier = Modifier.fillMaxWidth().height(IntrinsicSize.Min),
                             horizontalArrangement = Arrangement.spacedBy(12.dp),
                         ) {
                             StepsCard(
-                                steps = day?.steps,
+                                steps = contentDay?.steps,
                                 access = stepsAccess,
                                 onSave = { viewModel.setSteps(it) },
                                 onRequestHealthConnect = {
@@ -247,11 +266,14 @@ fun TodayScreen(
                                 onInstallHealthConnect = {
                                     viewModel.healthConnectInstallIntent()?.let { context.startActivity(it) }
                                 },
+                                onOpenHealthConnectData = {
+                                    viewModel.healthConnectManageDataIntent()?.let { context.startActivity(it) }
+                                },
                                 modifier = Modifier.weight(1f).fillMaxHeight(),
                                 goalSteps = goals.steps,
                             )
                             ScreenTimeCard(
-                                screenTime = day?.screenTime,
+                                screenTime = contentDay?.screenTime,
                                 access = screenTimeAccess,
                                 onSave = { viewModel.setScreenTime(it) },
                                 onRequestUsageAccess = {
@@ -262,73 +284,74 @@ fun TodayScreen(
                             )
                         }
                     }
-                    item(key = "water", contentType = "card") {
+                    item(key = "$animatedDayKey-water", contentType = "card") {
                         WaterCard(
-                            totalMl = day?.waterTotalMl ?: 0,
-                            log = day?.waterLog.orEmpty(),
+                            totalMl = contentDay?.waterTotalMl ?: 0,
+                            log = contentDay?.waterLog.orEmpty(),
                             onQuickAdd = onQuickAddWater,
                             goalMl = goals.waterMl,
                         )
                     }
-                    item(key = "outdoor", contentType = "card") {
+                    item(key = "$animatedDayKey-outdoor", contentType = "card") {
                         OutdoorCard(
-                            minutes = day?.outdoorMinutes,
+                            minutes = contentDay?.outdoorMinutes,
                             onSave = viewModel::setOutdoorMinutes,
                         )
                     }
-                    item(key = "workouts", contentType = "list") {
+                    item(key = "$animatedDayKey-workouts", contentType = "list") {
                         WorkoutsCard(
-                            workouts = workouts,
+                            workouts = contentWorkouts,
                             onAdd = viewModel::addWorkout,
                             onUpdate = viewModel::updateWorkout,
                         )
                     }
-                    item(key = "mood", contentType = "card") {
+                    item(key = "$animatedDayKey-mood", contentType = "card") {
                         MoodCard(
-                            mood = day?.mood,
-                            energy = day?.energy,
-                            stress = day?.stress,
+                            mood = contentDay?.mood,
+                            energy = contentDay?.energy,
+                            stress = contentDay?.stress,
                             onSave = viewModel::setMoodEnergyStress,
                         )
                     }
-                    item(key = "habits", contentType = "list") {
+                    item(key = "$animatedDayKey-habits", contentType = "list") {
                         HabitsCard(
                             items = habits,
-                            checked = day?.habits.orEmpty(),
+                            checked = contentDay?.habits.orEmpty(),
                             streaks = habitStreaks,
                             onToggle = viewModel::setHabitChecked,
                             onAdd = viewModel::addHabit,
                             onArchive = viewModel::archiveHabit,
                         )
                     }
-                    item(key = "medicines", contentType = "list") {
+                    item(key = "$animatedDayKey-medicines", contentType = "list") {
                         MedicinesCard(
                             items = medicines,
-                            checked = day?.medicines.orEmpty(),
+                            checked = contentDay?.medicines.orEmpty(),
                             streaks = medicineStreaks,
                             onToggle = viewModel::setMedicineChecked,
                             onAdd = viewModel::addMedicine,
                             onArchive = viewModel::archiveMedicine,
                         )
                     }
-                    item(key = "food", contentType = "card") {
+                    item(key = "$animatedDayKey-food", contentType = "card") {
                         FoodCard(
-                            food = day?.food,
+                            food = contentDay?.food,
                             onSave = viewModel::setFood,
                         )
                     }
-                    item(key = "journal", contentType = "card") {
+                    item(key = "$animatedDayKey-journal", contentType = "card") {
                         JournalCard(
-                            journal = day?.journal,
+                            journal = contentDay?.journal,
                             onSave = viewModel::setJournal,
                         )
                     }
-                    item(key = "checkin", contentType = "card") {
+                    item(key = "$animatedDayKey-checkin", contentType = "card") {
                         CheckInCard(
                             status = checkInDue,
                             intervalDays = profile.checkInIntervalDays,
                             onClick = onStartCheckIn,
                         )
+                    }
                     }
                 }
             }

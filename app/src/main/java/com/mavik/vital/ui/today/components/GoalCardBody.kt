@@ -62,6 +62,7 @@ fun ColumnScope.GoalCardBody(
 
 private fun sourceLabel(source: String?): String = when (source) {
     "health_connect" -> "Health Connect"
+    "step_sensor" -> "Phone step sensor"
     "usage_stats" -> "Usage access"
     else -> "Manual"
 }

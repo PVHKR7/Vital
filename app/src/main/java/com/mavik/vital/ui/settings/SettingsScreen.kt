@@ -64,7 +64,7 @@ import java.nio.charset.StandardCharsets
 @Composable
 fun SettingsScreen(uid: String, container: AppContainer) {
     val viewModel: SettingsViewModel = viewModel(
-        key = uid,
+        key = "settings-$uid",
         factory = SettingsViewModel.factory(uid, container),
     )
     val profile by viewModel.profile.collectAsState()

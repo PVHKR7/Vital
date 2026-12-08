@@ -25,7 +25,7 @@ class MetricsRefreshWorker(
         }
         return try {
             val sync = (applicationContext as VitalApplication).container.metricsSync
-            sync.refresh(uid, LocalDate.now().toString())
+            sync.refresh(uid, LocalDate.now().toString(), force = true)
             Result.success()
         } catch (e: Exception) {
             Log.e(TAG, "Metrics refresh failed", e)
@@ -38,7 +38,7 @@ class MetricsRefreshWorker(
         private const val UNIQUE_NAME = "vital_metrics_refresh"
 
         fun schedule(context: Context) {
-            val request = PeriodicWorkRequestBuilder<MetricsRefreshWorker>(30, TimeUnit.MINUTES)
+            val request = PeriodicWorkRequestBuilder<MetricsRefreshWorker>(15, TimeUnit.MINUTES)
                 .build()
             WorkManager.getInstance(context).enqueueUniquePeriodicWork(
                 UNIQUE_NAME,

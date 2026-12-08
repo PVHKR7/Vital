@@ -1,21 +1,28 @@
 package com.mavik.vital.ui.main
 
+import androidx.compose.animation.AnimatedContent
 import androidx.compose.animation.core.tween
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
 import androidx.compose.animation.slideInVertically
 import androidx.compose.animation.slideOutVertically
+import androidx.compose.animation.togetherWith
+import androidx.compose.foundation.background
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.pager.HorizontalPager
+import androidx.compose.foundation.pager.rememberPagerState
 import androidx.compose.material3.Scaffold
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.unit.dp
-import androidx.navigation.compose.NavHost
-import androidx.navigation.compose.composable
-import androidx.navigation.compose.currentBackStackEntryAsState
-import androidx.navigation.compose.rememberNavController
 import com.mavik.vital.data.AppContainer
 import com.mavik.vital.ui.body.BodyScreen
 import com.mavik.vital.ui.body.CheckInScreen
@@ -25,135 +32,123 @@ import com.mavik.vital.ui.theme.LocalVitalColors
 import com.mavik.vital.ui.theme.VitalMotion
 import com.mavik.vital.ui.theme.rememberAnimatorScale
 import com.mavik.vital.ui.today.TodayScreen
+import kotlinx.coroutines.launch
 
-private object Routes {
-    const val Today = "today"
-    const val Insights = "insights"
-    const val Settings = "settings"
-    const val Body = "body"
-    const val CheckIn = "checkIn"
+private enum class PushScreen {
+    Body,
+    CheckIn,
 }
 
 @Composable
 fun MainShell(uid: String, container: AppContainer) {
-    val nav = rememberNavController()
-    val backStack by nav.currentBackStackEntryAsState()
-    val route = backStack?.destination?.route.orEmpty()
-    val hideBottomBar = route == Routes.CheckIn
-    val selected = when {
-        route == Routes.Today || route == Routes.CheckIn -> MainTab.Today
-        route == Routes.Insights || route == Routes.Body -> MainTab.Insights
-        else -> MainTab.Settings
-    }
     val colors = LocalVitalColors.current
     val animScale = rememberAnimatorScale()
     val tabMs = if (animScale == 0f) 0 else VitalMotion.StandardMs
     val pushMs = if (animScale == 0f) 0 else VitalMotion.EmphasizedMs
     val slidePx = with(LocalDensity.current) { 24.dp.roundToPx() }
+    val scope = rememberCoroutineScope()
+
+    val pagerState = rememberPagerState(
+        initialPage = MainTab.Today.ordinal,
+        pageCount = { MainTab.entries.size },
+    )
+    var pushStack by remember { mutableStateOf<List<PushScreen>>(emptyList()) }
+    val topPush = pushStack.lastOrNull()
+    val selectedTab = MainTab.entries[pagerState.currentPage]
+
+    fun goToTab(tab: MainTab) {
+        pushStack = emptyList()
+        scope.launch {
+            if (tabMs == 0) {
+                pagerState.scrollToPage(tab.ordinal)
+            } else {
+                pagerState.animateScrollToPage(
+                    page = tab.ordinal,
+                    animationSpec = tween(tabMs, easing = VitalMotion.standardEasing),
+                )
+            }
+        }
+    }
 
     Scaffold(
         containerColor = colors.bg,
         bottomBar = {
-            if (!hideBottomBar) {
+            if (topPush != PushScreen.CheckIn) {
                 VitalBottomBar(
-                    selected = selected,
-                    onSelect = { tab ->
-                        val dest = when (tab) {
-                            MainTab.Today -> Routes.Today
-                            MainTab.Insights -> Routes.Insights
-                            MainTab.Settings -> Routes.Settings
-                        }
-                        nav.navigate(dest) {
-                            popUpTo(Routes.Today) { saveState = true }
-                            launchSingleTop = true
-                            restoreState = true
-                        }
-                    },
+                    selected = selectedTab,
+                    onSelect = ::goToTab,
                 )
             }
         },
     ) { padding ->
-        NavHost(
-            navController = nav,
-            startDestination = Routes.Today,
-            modifier = Modifier.padding(padding),
-            enterTransition = {
-                fadeIn(tween(tabMs, easing = VitalMotion.standardEasing))
-            },
-            exitTransition = {
-                fadeOut(tween(tabMs, easing = VitalMotion.standardEasing))
-            },
-            popEnterTransition = {
-                fadeIn(tween(tabMs, easing = VitalMotion.standardEasing))
-            },
-            popExitTransition = {
-                fadeOut(tween(tabMs, easing = VitalMotion.standardEasing))
-            },
-        ) {
-            composable(Routes.Today) {
-                TodayScreen(
-                    uid = uid,
-                    container = container,
-                    onStartCheckIn = { nav.navigate(Routes.CheckIn) },
-                )
+        Box(Modifier.fillMaxSize().padding(padding)) {
+            HorizontalPager(
+                state = pagerState,
+                modifier = Modifier.fillMaxSize(),
+                userScrollEnabled = pushStack.isEmpty(),
+                beyondViewportPageCount = 1,
+            ) { page ->
+                when (MainTab.entries[page]) {
+                    MainTab.Today -> {
+                        val todayActive = pagerState.currentPage == MainTab.Today.ordinal
+                        TodayScreen(
+                            uid = uid,
+                            container = container,
+                            tabActive = todayActive,
+                            onStartCheckIn = { pushStack = listOf(PushScreen.CheckIn) },
+                        )
+                    }
+                    MainTab.Insights -> InsightsScreen(
+                        uid = uid,
+                        container = container,
+                        onOpenBody = { pushStack = listOf(PushScreen.Body) },
+                    )
+                    MainTab.Settings -> SettingsScreen(uid = uid, container = container)
+                }
             }
-            composable(Routes.Insights) {
-                InsightsScreen(
-                    uid = uid,
-                    container = container,
-                    onOpenBody = { nav.navigate(Routes.Body) },
-                )
-            }
-            composable(
-                Routes.Body,
-                enterTransition = {
-                    fadeIn(tween(pushMs, easing = VitalMotion.enterEasing)) +
+
+            // No fillMaxSize on the host — when stack is empty the content is zero-sized
+            // so the pager underneath still receives touches.
+            AnimatedContent(
+                targetState = topPush,
+                transitionSpec = {
+                    val enter = fadeIn(tween(pushMs, easing = VitalMotion.enterEasing)) +
                         slideInVertically(tween(pushMs, easing = VitalMotion.enterEasing)) { slidePx }
-                },
-                exitTransition = {
-                    fadeOut(tween(pushMs, easing = VitalMotion.exitEasing)) +
+                    val exit = fadeOut(tween(pushMs, easing = VitalMotion.exitEasing)) +
                         slideOutVertically(tween(pushMs, easing = VitalMotion.exitEasing)) { slidePx }
+                    enter togetherWith exit
                 },
-                popEnterTransition = {
-                    fadeIn(tween(pushMs, easing = VitalMotion.enterEasing))
-                },
-                popExitTransition = {
-                    fadeOut(tween(pushMs, easing = VitalMotion.exitEasing)) +
-                        slideOutVertically(tween(pushMs, easing = VitalMotion.exitEasing)) { slidePx }
-                },
-            ) {
-                BodyScreen(
-                    uid = uid,
-                    container = container,
-                    onBack = { nav.popBackStack() },
-                    onStartCheckIn = { nav.navigate(Routes.CheckIn) },
-                )
-            }
-            composable(
-                Routes.CheckIn,
-                enterTransition = {
-                    fadeIn(tween(pushMs, easing = VitalMotion.enterEasing)) +
-                        slideInVertically(tween(pushMs, easing = VitalMotion.enterEasing)) { slidePx }
-                },
-                exitTransition = {
-                    fadeOut(tween(pushMs, easing = VitalMotion.exitEasing)) +
-                        slideOutVertically(tween(pushMs, easing = VitalMotion.exitEasing)) { slidePx }
-                },
-            ) {
-                CheckInScreen(
-                    uid = uid,
-                    container = container,
-                    onDone = {
-                        nav.popBackStack()
-                        nav.navigate(Routes.Body) {
-                            launchSingleTop = true
-                        }
-                    },
-                    onCancel = { nav.popBackStack() },
-                )
-            }
-            composable(Routes.Settings) {
-                SettingsScreen(uid = uid, container = container)
+                label = "push",
+            ) { screen ->
+                when (screen) {
+                    PushScreen.Body -> Box(
+                        Modifier
+                            .fillMaxSize()
+                            .background(colors.bg),
+                    ) {
+                        BodyScreen(
+                            uid = uid,
+                            container = container,
+                            onBack = { pushStack = emptyList() },
+                            onStartCheckIn = {
+                                pushStack = listOf(PushScreen.Body, PushScreen.CheckIn)
+                            },
+                        )
+                    }
+                    PushScreen.CheckIn -> Box(
+                        Modifier
+                            .fillMaxSize()
+                            .background(colors.bg),
+                    ) {
+                        CheckInScreen(
+                            uid = uid,
+                            container = container,
+                            onDone = { pushStack = listOf(PushScreen.Body) },
+                            onCancel = { pushStack = pushStack.dropLast(1) },
+                        )
+                    }
+                    null -> Unit
+                }
             }
         }
     }

@@ -3,6 +3,7 @@ package com.mavik.vital.data.metrics
 import android.util.Log
 import com.mavik.vital.data.days.DayRepository
 import com.mavik.vital.data.health.HealthConnectStepsReader
+import com.mavik.vital.data.health.StepSensorReader
 import com.mavik.vital.data.usage.UsageStatsScreenTimeReader
 import java.time.LocalDate
 import java.time.ZoneId
@@ -18,6 +19,7 @@ class MetricsSync(
     private val dayRepository: DayRepository,
     private val stepsReader: HealthConnectStepsReader,
     private val screenTimeReader: UsageStatsScreenTimeReader,
+    private val stepSensor: StepSensorReader,
 ) {
     private val lastRefreshMs = ConcurrentHashMap<String, Long>()
 
@@ -56,12 +58,21 @@ class MetricsSync(
     }
 
     private suspend fun refreshSteps(uid: String, day: LocalDate, zone: ZoneId) {
-        val count = stepsReader.stepsFor(day, zone) ?: return
+        val hc = stepsReader.stepsFor(day, zone)
+        // The phone's step sensor only knows about today.
+        val sensor = if (day == LocalDate.now(zone)) stepSensor.todaySteps(zone) else null
+        if (hc == null && sensor == null) {
+            Log.i(TAG, "Steps skipped for $day (no Health Connect permission and no step sensor)")
+            return
+        }
+        val useSensor = sensor != null && sensor >= (hc ?: 0L)
+        val count = if (useSensor) sensor!! else hc!!
+        val source = if (useSensor) "step_sensor" else "health_connect"
         try {
-            val wrote = dayRepository.setStepsFromHealthConnect(uid, day.toString(), count.toInt().coerceAtLeast(0))
-            if (wrote) Log.i(TAG, "Steps from Health Connect: $count ($day)")
+            val wrote = dayRepository.setAutoSteps(uid, day.toString(), count.toInt().coerceAtLeast(0), source)
+            if (wrote) Log.i(TAG, "Steps from $source: $count ($day)")
         } catch (e: Exception) {
-            Log.e(TAG, "Saving Health Connect steps failed", e)
+            Log.e(TAG, "Saving steps failed", e)
         }
     }
 

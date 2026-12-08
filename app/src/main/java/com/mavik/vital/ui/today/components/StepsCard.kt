@@ -32,6 +32,7 @@ fun StepsCard(
     onSave: (Int) -> Unit,
     onRequestHealthConnect: () -> Unit,
     onInstallHealthConnect: () -> Unit,
+    onOpenHealthConnectData: () -> Unit = {},
     modifier: Modifier = Modifier,
     goalSteps: Int = DefaultGoals.STEPS,
 ) {
@@ -62,6 +63,7 @@ fun StepsCard(
             onSave = onSave,
             onRequestHealthConnect = onRequestHealthConnect,
             onInstallHealthConnect = onInstallHealthConnect,
+            onOpenHealthConnectData = onOpenHealthConnectData,
             onDismiss = { showSheet = false },
         )
     }
@@ -74,6 +76,7 @@ private fun StepsSheet(
     onSave: (Int) -> Unit,
     onRequestHealthConnect: () -> Unit,
     onInstallHealthConnect: () -> Unit,
+    onOpenHealthConnectData: () -> Unit,
     onDismiss: () -> Unit,
 ) {
     var text by remember { mutableStateOf(current?.toString() ?: "") }
@@ -114,10 +117,21 @@ private fun StepsSheet(
             }
             access.hasPermission -> {
                 Text(
-                    "Syncing from Health Connect when available. Saving here switches to a manual value.",
+                    if ((current ?: 0) == 0) {
+                        "Health Connect is connected but has 0 steps for today. The phone’s " +
+                            "Health / Fit app must write steps into Health Connect — granting " +
+                            "Vital read access alone is not enough. Or save a manual total below."
+                    } else {
+                        "Steps sync from Health Connect. Saving here switches this day to a manual total."
+                    },
                     style = VitalTypography.label,
                     color = colors.ink2,
                 )
+                Spacer(Modifier.height(8.dp))
+                SecondaryButton("Open Health Connect", onClick = {
+                    onOpenHealthConnectData()
+                    onDismiss()
+                })
             }
         }
         Spacer(Modifier.height(20.dp))

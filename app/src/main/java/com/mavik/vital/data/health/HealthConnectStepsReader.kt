@@ -56,6 +56,14 @@ class HealthConnectStepsReader(
         HealthConnectStatus.Available -> null
     }
 
+    /** Health Connect app → manage data / connected apps (steps must be written here by the phone). */
+    fun manageDataIntent(): Intent? {
+        if (status() !is HealthConnectStatus.Available) return null
+        val settings = Intent(HealthConnectClient.ACTION_HEALTH_CONNECT_SETTINGS)
+        if (appContext.packageManager.resolveActivity(settings, 0) != null) return settings
+        return appContext.packageManager.getLaunchIntentForPackage(HEALTH_CONNECT_PACKAGE)
+    }
+
     /**
      * Local-day aggregate. Returns null when Health Connect is unavailable, permission
      * is missing, or the call fails — callers treat that as "skip, keep existing".
@@ -73,12 +81,14 @@ class HealthConnectStepsReader(
                         timeRangeFilter = TimeRangeFilter.between(start, end),
                     ),
                 )
-                result[StepsRecord.COUNT_TOTAL] ?: 0L
+                val total = result[StepsRecord.COUNT_TOTAL] ?: 0L
+                Log.i(TAG, "Health Connect steps for $day: $total")
+                total
             } catch (e: SecurityException) {
                 Log.w(TAG, "Steps permission revoked", e)
                 null
             } catch (e: Exception) {
-                Log.e(TAG, "Steps aggregate failed", e)
+                Log.e(TAG, "Steps aggregate failed for $day", e)
                 null
             }
         }

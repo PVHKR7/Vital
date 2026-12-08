@@ -34,17 +34,23 @@ import com.mavik.vital.domain.streak.currentStreak
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.FlowPreview
+import kotlinx.coroutines.Job
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableSharedFlow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.catch
+import kotlinx.coroutines.flow.collectLatest
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.debounce
 import kotlinx.coroutines.flow.flatMapLatest
 import kotlinx.coroutines.flow.flowOf
+import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.stateIn
+import kotlinx.coroutines.flow.update
+import kotlinx.coroutines.isActive
 import kotlinx.coroutines.launch
 import java.time.Instant
 import java.time.LocalDate
@@ -67,6 +73,7 @@ class TodayViewModel(
     private val sleepController: SleepController,
     private val metricsSync: MetricsSync,
     private val stepsReader: HealthConnectStepsReader,
+    private val stepSensor: com.mavik.vital.data.health.StepSensorReader,
     private val screenTimeReader: UsageStatsScreenTimeReader,
     private val habitRepository: ChecklistRepository,
     private val medicineRepository: ChecklistRepository,
@@ -92,19 +99,25 @@ class TodayViewModel(
         checkInDueStatus(last, profile.checkInIntervalDays)
     }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), CheckInDueStatus.FirstDue)
 
-    val dayData: StateFlow<DayData?> = _dayKey
-        .flatMapLatest { key -> dayRepository.observeDay(uid, key) }
-        .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), null)
+    /**
+     * Cached day docs by key so date-arrow / AnimatedContent never flash empty while
+     * Firestore re-subscribes, and so yesterday/tomorrow are warm after a cold start.
+     */
+    private val _daysByKey = MutableStateFlow<Map<String, DayData>>(emptyMap())
+    val daysByKey: StateFlow<Map<String, DayData>> = _daysByKey.asStateFlow()
+
+    val dayData: StateFlow<DayData?> = combine(_dayKey, _daysByKey) { key, map -> map[key] }
+        .stateIn(viewModelScope, SharingStarted.Eagerly, null)
 
     /** Local open session (DataStore): instant, works offline and after reboot. */
     val openSleep: StateFlow<OpenSessionRef?> = sleepPrefs.openSession
         .stateIn(viewModelScope, SharingStarted.Eagerly, null)
 
-    /** Sessions that woke up on the selected day (night + naps). */
-    val sleepSessions: StateFlow<List<SleepSession>> = _dayKey
-        .flatMapLatest { key -> sleepRepository.observeSessionsWakingOn(uid, key) }
-        .catch { Log.e(TAG, "Sleep sessions failed", it); emit(emptyList()) }
-        .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), emptyList())
+    private val _sleepByKey = MutableStateFlow<Map<String, List<SleepSession>>>(emptyMap())
+    val sleepByKey: StateFlow<Map<String, List<SleepSession>>> = _sleepByKey.asStateFlow()
+    val sleepSessions: StateFlow<List<SleepSession>> = combine(_dayKey, _sleepByKey) { key, map ->
+        map[key].orEmpty()
+    }.stateIn(viewModelScope, SharingStarted.Eagerly, emptyList())
 
     /** The session that just ended and still needs a quality rating. */
     val pendingQuality: StateFlow<SleepSession?> = sleepPrefs.pendingQualityId
@@ -112,10 +125,11 @@ class TodayViewModel(
         .catch { Log.e(TAG, "Pending quality failed", it); emit(null) }
         .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), null)
 
-    val workouts: StateFlow<List<Workout>> = _dayKey
-        .flatMapLatest { key -> workoutRepository.observeForDay(uid, key) }
-        .catch { Log.e(TAG, "Workouts failed", it); emit(emptyList()) }
-        .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), emptyList())
+    private val _workoutsByKey = MutableStateFlow<Map<String, List<Workout>>>(emptyMap())
+    val workoutsByKey: StateFlow<Map<String, List<Workout>>> = _workoutsByKey.asStateFlow()
+    val workouts: StateFlow<List<Workout>> = combine(_dayKey, _workoutsByKey) { key, map ->
+        map[key].orEmpty()
+    }.stateIn(viewModelScope, SharingStarted.Eagerly, emptyList())
 
     val habits: StateFlow<List<TrackedItem>> = habitRepository.observeActive(uid)
         .catch { Log.e(TAG, "Habits failed", it); emit(emptyList()) }
@@ -154,13 +168,50 @@ class TodayViewModel(
     val healthConnectPermissions: Set<String> = stepsReader.permissions
     fun healthConnectPermissionContract() = stepsReader.permissionContract()
     fun healthConnectInstallIntent() = stepsReader.installOrUpdateIntent()
+    fun healthConnectManageDataIntent() = stepsReader.manageDataIntent()
     fun usageAccessSettingsIntent() = screenTimeReader.usageAccessSettingsIntent()
 
     private var pendingWaterMl: Int = 0
     private var pendingWaterAt: Timestamp? = null
     private val metricsRefreshRequests = MutableSharedFlow<String>(extraBufferCapacity = 1)
+    private var stepsPollJob: Job? = null
 
     init {
+        viewModelScope.launch {
+            _dayKey.flatMapLatest { key ->
+                dayRepository.observeDay(uid, key).map { key to it }
+            }.collect { (key, data) ->
+                if (data != null) {
+                    _daysByKey.update { it + (key to data) }
+                }
+            }
+        }
+        viewModelScope.launch {
+            _dayKey.flatMapLatest { key ->
+                sleepRepository.observeSessionsWakingOn(uid, key)
+                    .catch { Log.e(TAG, "Sleep sessions failed", it); emit(emptyList()) }
+                    .map { key to it }
+            }.collect { (key, sessions) ->
+                _sleepByKey.update { it + (key to sessions) }
+            }
+        }
+        viewModelScope.launch {
+            _dayKey.flatMapLatest { key ->
+                workoutRepository.observeForDay(uid, key)
+                    .catch { Log.e(TAG, "Workouts failed", it); emit(emptyList()) }
+                    .map { key to it }
+            }.collect { (key, list) ->
+                _workoutsByKey.update { it + (key to list) }
+            }
+        }
+        // Prefetch neighbours so left/right arrows show data immediately.
+        viewModelScope.launch {
+            _dayKey.collectLatest { key ->
+                val center = LocalDate.parse(key)
+                prefetchDay(center.minusDays(1))
+                prefetchDay(center.plusDays(1))
+            }
+        }
         viewModelScope.launch {
             sleepRepository.observeOpenSession(uid)
                 .catch { Log.e(TAG, "Open session sync failed", it) }
@@ -191,6 +242,29 @@ class TodayViewModel(
                 }
         }
         refreshPermissionStatus()
+        viewModelScope.launch {
+            try {
+                metricsSync.refresh(uid, _dayKey.value, force = true)
+            } catch (e: CancellationException) {
+                throw e
+            } catch (e: Exception) {
+                Log.e(TAG, "Initial metrics refresh failed", e)
+            }
+        }
+    }
+
+    private suspend fun prefetchDay(date: LocalDate) {
+        val key = date.toString()
+        if (_daysByKey.value.containsKey(key)) return
+        try {
+            dayRepository.getDay(uid, key)?.let { data ->
+                _daysByKey.update { it + (key to data) }
+            }
+        } catch (e: CancellationException) {
+            throw e
+        } catch (e: Exception) {
+            Log.w(TAG, "Prefetch day $key failed", e)
+        }
     }
 
     fun previousDay() = shift(-1)
@@ -209,7 +283,66 @@ class TodayViewModel(
     /** Re-check Health Connect / Usage Access and pull auto metrics for the selected day. */
     fun onScreenVisible() {
         refreshPermissionStatus()
-        refreshAutoMetrics()
+        val key = _dayKey.value
+        viewModelScope.launch {
+            try {
+                // Always force when Today becomes visible — 5‑min cache made walks look "stuck".
+                metricsSync.refresh(uid, key, force = true)
+            } catch (e: CancellationException) {
+                throw e
+            } catch (e: Exception) {
+                Log.e(TAG, "Metrics refresh on visible failed", e)
+            }
+        }
+        startStepsPolling()
+    }
+
+    fun onScreenHidden() {
+        stepsPollJob?.cancel()
+        stepsPollJob = null
+    }
+
+    /**
+     * While Today is open: follow the phone's step sensor live (writes at most every 3 s), and
+     * re-pull Health Connect every minute as the fallback source.
+     */
+    private fun startStepsPolling() {
+        if (stepsPollJob?.isActive == true) return
+        stepsPollJob = viewModelScope.launch {
+            launch {
+                var lastWriteMs = 0L
+                var lastWritten = -1L
+                try {
+                    stepSensor.liveSteps().collect { steps ->
+                        val key = LocalDate.now().toString()
+                        val now = System.currentTimeMillis()
+                        if (steps != lastWritten && now - lastWriteMs >= LIVE_WRITE_MS) {
+                            lastWriteMs = now
+                            lastWritten = steps
+                            runCatching {
+                                dayRepository.setAutoSteps(uid, key, steps.toInt(), "step_sensor")
+                            }
+                        }
+                    }
+                } catch (e: CancellationException) {
+                    throw e
+                } catch (e: Exception) {
+                    Log.e(TAG, "Live steps failed", e)
+                }
+            }
+            while (isActive) {
+                delay(STEPS_POLL_MS)
+                val key = _dayKey.value
+                if (key != LocalDate.now().toString()) continue
+                try {
+                    metricsSync.refresh(uid, key, force = true)
+                } catch (e: CancellationException) {
+                    throw e
+                } catch (e: Exception) {
+                    Log.e(TAG, "Steps poll failed", e)
+                }
+            }
+        }
     }
 
     fun refreshPermissionStatus() {
@@ -221,6 +354,9 @@ class TodayViewModel(
             _screenTimeAccess.value = ScreenTimeAccess(screenTimeReader.hasPermission())
         }
     }
+
+    fun needsActivityRecognition(): Boolean =
+        stepSensor.isSupported() && !stepSensor.hasPermission()
 
     fun refreshAutoMetrics() {
         metricsRefreshRequests.tryEmit(_dayKey.value)
@@ -346,8 +482,10 @@ class TodayViewModel(
     }
 
     companion object {
+        private const val LIVE_WRITE_MS = 3_000L
         private const val TAG = "Vital"
         private const val STREAK_LOOKBACK_DAYS = 180L
+        private const val STEPS_POLL_MS = 60_000L
 
         private fun streaksFor(
             items: List<TrackedItem>,
@@ -367,6 +505,7 @@ class TodayViewModel(
                     sleepController = container.sleepController,
                     metricsSync = container.metricsSync,
                     stepsReader = container.healthConnectStepsReader,
+                    stepSensor = container.stepSensorReader,
                     screenTimeReader = container.usageStatsScreenTimeReader,
                     habitRepository = container.habitRepository,
                     medicineRepository = container.medicineRepository,

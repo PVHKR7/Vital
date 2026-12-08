@@ -12,6 +12,7 @@ import com.mavik.vital.data.checklist.ChecklistRepository
 import com.mavik.vital.data.days.DayRepository
 import com.mavik.vital.data.export.ExportRepository
 import com.mavik.vital.data.health.HealthConnectStepsReader
+import com.mavik.vital.data.health.StepSensorReader
 import com.mavik.vital.data.measurements.MeasurementRepository
 import com.mavik.vital.data.metrics.MetricsSync
 import com.mavik.vital.data.photos.PhotoStore
@@ -56,12 +57,14 @@ class AppContainer(context: Context) {
         HealthConnectStepsReader(appContext)
     }
 
+    val stepSensorReader: StepSensorReader by lazy { StepSensorReader(appContext) }
+
     val usageStatsScreenTimeReader: UsageStatsScreenTimeReader by lazy {
         UsageStatsScreenTimeReader(appContext)
     }
 
     val metricsSync: MetricsSync by lazy {
-        MetricsSync(dayRepository, healthConnectStepsReader, usageStatsScreenTimeReader)
+        MetricsSync(dayRepository, healthConnectStepsReader, usageStatsScreenTimeReader, stepSensorReader)
     }
 
     val habitRepository: ChecklistRepository by lazy {

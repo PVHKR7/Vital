@@ -24,14 +24,20 @@ import com.patrykandpatrick.vico.compose.cartesian.layer.rememberLine
 import com.patrykandpatrick.vico.compose.cartesian.layer.rememberLineCartesianLayer
 import com.patrykandpatrick.vico.compose.cartesian.rememberCartesianChart
 import com.patrykandpatrick.vico.compose.cartesian.rememberVicoScrollState
+import com.patrykandpatrick.vico.compose.cartesian.rememberVicoZoomState
 import com.patrykandpatrick.vico.compose.common.Fill
 import com.patrykandpatrick.vico.compose.common.component.rememberLineComponent
 import java.time.LocalDate
 import java.time.temporal.ChronoUnit
 
+internal val ChartHeight = 200.dp
+
 /**
  * Line chart per DESIGN.md §Charts: 2 dp metric line, tint area ~60 %, optional dashed
  * secondary series (moving average / goal), horizontal guides only.
+ *
+ * Scroll and zoom are off, and [animateIn] is false — otherwise Vico's default entrance /
+ * pinch handling fights the parent vertical scroller (mid-page shake).
  */
 @Composable
 fun VitalLineChart(
@@ -91,8 +97,10 @@ fun VitalLineChart(
             bottomAxis = HorizontalAxis.rememberBottom(),
         ),
         modelProducer = producer,
-        modifier = modifier.fillMaxWidth().height(200.dp),
+        modifier = modifier.fillMaxWidth().height(ChartHeight),
         scrollState = rememberVicoScrollState(scrollEnabled = false),
+        zoomState = rememberVicoZoomState(zoomEnabled = false),
+        animateIn = false,
     )
 }
 
@@ -139,8 +147,10 @@ fun VitalMultiLineChart(
             bottomAxis = HorizontalAxis.rememberBottom(),
         ),
         modelProducer = producer,
-        modifier = modifier.fillMaxWidth().height(200.dp),
+        modifier = modifier.fillMaxWidth().height(ChartHeight),
         scrollState = rememberVicoScrollState(scrollEnabled = false),
+        zoomState = rememberVicoZoomState(zoomEnabled = false),
+        animateIn = false,
     )
 }
 
@@ -186,8 +196,10 @@ fun VitalBarChart(
             bottomAxis = HorizontalAxis.rememberBottom(),
         ),
         modelProducer = producer,
-        modifier = modifier.fillMaxWidth().height(200.dp),
+        modifier = modifier.fillMaxWidth().height(ChartHeight),
         scrollState = rememberVicoScrollState(scrollEnabled = false),
+        zoomState = rememberVicoZoomState(zoomEnabled = false),
+        animateIn = false,
     )
     // Per-bar tint for below-goal days needs a custom ColumnProvider; deferred past M6.
     @Suppress("UNUSED_VARIABLE")

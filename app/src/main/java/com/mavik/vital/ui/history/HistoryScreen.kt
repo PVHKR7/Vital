@@ -47,7 +47,7 @@ fun HistoryScreen(
     container: AppContainer,
     onOpenDay: (String) -> Unit,
 ) {
-    val viewModel: HistoryViewModel = viewModel(key = uid, factory = HistoryViewModel.factory(uid, container))
+    val viewModel: HistoryViewModel = viewModel(key = "history-$uid", factory = HistoryViewModel.factory(uid, container))
     val month by viewModel.month.collectAsState()
     val daysWithData by viewModel.daysWithData.collectAsState()
     val colors = LocalVitalColors.current

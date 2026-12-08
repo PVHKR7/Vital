@@ -5,11 +5,13 @@ import com.google.firebase.firestore.DocumentSnapshot
 import com.google.firebase.firestore.FieldValue
 import com.google.firebase.firestore.FirebaseFirestore
 import com.google.firebase.firestore.SetOptions
+import com.google.firebase.firestore.Source
 import com.mavik.vital.data.mapDistinctOnDefault
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.channels.awaitClose
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.callbackFlow
+import kotlinx.coroutines.launch
 import kotlinx.coroutines.tasks.await
 import kotlinx.coroutines.withContext
 import java.time.LocalDate
@@ -29,7 +31,14 @@ class DayRepository(
         firestore.collection("users").document(uid).collection("days").document(dayKey)
 
     fun observeDay(uid: String, dayKey: String): Flow<DayData?> = callbackFlow {
-        val registration = dayRef(uid, dayKey).addSnapshotListener { snapshot, error ->
+        val ref = dayRef(uid, dayKey)
+        // Emit the offline cache immediately so Today isn't blank until the listener's first frame.
+        launch(Dispatchers.IO) {
+            val cached = runCatching { ref.get(Source.CACHE).await() }.getOrNull()
+                ?: runCatching { ref.get(Source.DEFAULT).await() }.getOrNull()
+            if (cached != null) trySend(cached)
+        }
+        val registration = ref.addSnapshotListener { snapshot, error ->
             if (error != null) {
                 close(error)
                 return@addSnapshotListener
@@ -79,12 +88,16 @@ class DayRepository(
      * Writes steps from Health Connect. Skips when the day already has a manual value.
      * Uses a transaction so a concurrent manual save cannot be overwritten.
      */
-    suspend fun setStepsFromHealthConnect(uid: String, dayKey: String, count: Int): Boolean {
+    suspend fun setAutoSteps(uid: String, dayKey: String, count: Int, source: String): Boolean {
         val ref = dayRef(uid, dayKey)
         return firestore.runTransaction { txn ->
             val snap = txn.get(ref)
-            val source = (snap.get("steps") as? Map<*, *>)?.get("source") as? String
-            if (source == "manual") return@runTransaction false
+            val existingSource = (snap.get("steps") as? Map<*, *>)?.get("source") as? String
+            val existingCount = ((snap.get("steps") as? Map<*, *>)?.get("count") as? Number)?.toInt() ?: 0
+            // A real manual number wins; a manual 0 is just "nothing entered", so auto may replace it.
+            if (existingSource == "manual" && existingCount > 0) return@runTransaction false
+            // Auto sources only ever move steps up within a day.
+            if (existingCount > count) return@runTransaction false
             txn.set(
                 ref,
                 mapOf(
@@ -92,7 +105,7 @@ class DayRepository(
                     "updatedAt" to FieldValue.serverTimestamp(),
                     "steps" to mapOf(
                         "count" to count,
-                        "source" to "health_connect",
+                        "source" to source,
                         "updatedAt" to FieldValue.serverTimestamp(),
                     ),
                 ),
