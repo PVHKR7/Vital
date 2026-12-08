@@ -35,6 +35,11 @@ class ChecklistRepository(
         awaitClose { registration.remove() }
     }
 
+    suspend fun fetchAll(uid: String): List<TrackedItem> =
+        col(uid).get().await()
+            .documents.mapNotNull { it.toTrackedItem() }
+            .sortedWith(compareBy({ it.order }, { it.name }))
+
     suspend fun add(uid: String, name: String, order: Int) {
         col(uid).document().set(
             mapOf(
@@ -44,6 +49,10 @@ class ChecklistRepository(
                 "createdAt" to FieldValue.serverTimestamp(),
             ),
         ).await()
+    }
+
+    suspend fun rename(uid: String, id: String, name: String) {
+        col(uid).document(id).set(mapOf("name" to name.trim()), SetOptions.merge()).await()
     }
 
     suspend fun archive(uid: String, id: String) {

@@ -213,4 +213,13 @@ class DayRepository(
             }
         awaitClose { registration.remove() }
     }
+
+    suspend fun getDay(uid: String, dayKey: String): DayData? {
+        val snap = dayRef(uid, dayKey).get().await()
+        return snap.takeIf { it.exists() }?.toDayData()
+    }
+
+    suspend fun fetchAll(uid: String): List<DayData> =
+        firestore.collection("users").document(uid).collection("days").get().await()
+            .documents.mapNotNull { it.toDayData() }.sortedBy { it.date }
 }

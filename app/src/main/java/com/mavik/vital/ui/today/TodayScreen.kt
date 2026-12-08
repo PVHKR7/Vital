@@ -85,6 +85,8 @@ fun TodayScreen(
     val medicines by viewModel.medicines.collectAsState()
     val habitStreaks by viewModel.habitStreaks.collectAsState()
     val medicineStreaks by viewModel.medicineStreaks.collectAsState()
+    val profile by viewModel.profile.collectAsState()
+    val goals = profile.goals
     val colors = LocalVitalColors.current
     val context = LocalContext.current
 
@@ -191,6 +193,7 @@ fun TodayScreen(
                             viewModel.healthConnectInstallIntent()?.let { context.startActivity(it) }
                         },
                         modifier = Modifier.weight(1f).fillMaxHeight(),
+                        goalSteps = goals.steps,
                     )
                     ScreenTimeCard(
                         screenTime = day?.screenTime,
@@ -200,26 +203,23 @@ fun TodayScreen(
                             context.startActivity(viewModel.usageAccessSettingsIntent())
                         },
                         modifier = Modifier.weight(1f).fillMaxHeight(),
+                        goalMinutes = goals.screenTimeMaxMinutes,
                     )
                 }
             }
             item {
-                Row(
-                    modifier = Modifier.fillMaxWidth().height(IntrinsicSize.Min),
-                    horizontalArrangement = Arrangement.spacedBy(12.dp),
-                ) {
-                    WaterCard(
-                        totalMl = day?.waterTotalMl ?: 0,
-                        log = day?.waterLog.orEmpty(),
-                        onQuickAdd = onQuickAddWater,
-                        modifier = Modifier.weight(1f).fillMaxHeight(),
-                    )
-                    OutdoorCard(
-                        minutes = day?.outdoorMinutes,
-                        onSave = viewModel::setOutdoorMinutes,
-                        modifier = Modifier.weight(1f).fillMaxHeight(),
-                    )
-                }
+                WaterCard(
+                    totalMl = day?.waterTotalMl ?: 0,
+                    log = day?.waterLog.orEmpty(),
+                    onQuickAdd = onQuickAddWater,
+                    goalMl = goals.waterMl,
+                )
+            }
+            item {
+                OutdoorCard(
+                    minutes = day?.outdoorMinutes,
+                    onSave = viewModel::setOutdoorMinutes,
+                )
             }
             item {
                 WorkoutsCard(

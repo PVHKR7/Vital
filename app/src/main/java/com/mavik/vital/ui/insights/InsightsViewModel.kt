@@ -7,12 +7,14 @@ import androidx.lifecycle.viewModelScope
 import androidx.lifecycle.viewmodel.initializer
 import androidx.lifecycle.viewmodel.viewModelFactory
 import com.mavik.vital.data.AppContainer
-import com.mavik.vital.data.DefaultGoals
 import com.mavik.vital.data.checklist.ChecklistRepository
 import com.mavik.vital.data.checklist.TrackedItem
 import com.mavik.vital.data.days.DayData
 import com.mavik.vital.data.days.DayRepository
 import com.mavik.vital.data.days.average
+import com.mavik.vital.data.profile.Goals
+import com.mavik.vital.data.profile.Profile
+import com.mavik.vital.data.profile.ProfileRepository
 import com.mavik.vital.data.sleep.SleepRepository
 import com.mavik.vital.data.sleep.SleepSession
 import com.mavik.vital.data.workouts.Workout
@@ -76,6 +78,8 @@ data class InsightsUi(
     val stepsGoalBest: Int,
     val waterGoalStreak: Int,
     val waterGoalBest: Int,
+    val stepsGoal: Int,
+    val waterGoal: Int,
 )
 
 @OptIn(ExperimentalCoroutinesApi::class)
@@ -85,6 +89,7 @@ class InsightsViewModel(
     private val sleepRepository: SleepRepository,
     private val workoutRepository: WorkoutRepository,
     private val habitRepository: ChecklistRepository,
+    private val profileRepository: ProfileRepository,
 ) : ViewModel() {
 
     private val _range = MutableStateFlow(InsightRange.D30)
@@ -97,6 +102,10 @@ class InsightsViewModel(
     private val habits: StateFlow<List<TrackedItem>> = habitRepository.observeActive(uid)
         .catch { Log.e(TAG, "Insights habits failed", it); emit(emptyList()) }
         .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), emptyList())
+
+    private val profile: StateFlow<Profile> = profileRepository.observe(uid)
+        .catch { Log.e(TAG, "Insights profile failed", it); emit(Profile()) }
+        .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), Profile())
 
     private val windowBounds = combine(_range, allDays) { range, days ->
         val end = LocalDate.now()
@@ -123,18 +132,25 @@ class InsightsViewModel(
         .catch { Log.e(TAG, "Insights workouts failed", it); emit(emptyList()) }
         .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), emptyList())
 
+    private data class InsightsInputs(
+        val range: InsightRange,
+        val days: List<DayData>,
+        val sleep: List<SleepSession>,
+        val workouts: List<Workout>,
+        val habits: List<TrackedItem>,
+    )
+
     val ui: StateFlow<InsightsUi> = combine(
-        _range,
-        allDays,
-        sleepInRange,
-        workoutsInRange,
-        habits,
-    ) { range, allDays, sleep, workouts, habitItems ->
-        buildUi(range, allDays, sleep, workouts, habitItems)
+        combine(_range, allDays, sleepInRange, workoutsInRange, habits) { range, days, sleep, workouts, habitItems ->
+            InsightsInputs(range, days, sleep, workouts, habitItems)
+        },
+        profile,
+    ) { inputs, profile ->
+        buildUi(inputs.range, inputs.days, inputs.sleep, inputs.workouts, inputs.habits, profile.goals)
     }.stateIn(
         viewModelScope,
         SharingStarted.WhileSubscribed(5_000),
-        buildUi(InsightRange.D30, emptyList(), emptyList(), emptyList(), emptyList()),
+        buildUi(InsightRange.D30, emptyList(), emptyList(), emptyList(), emptyList(), Goals()),
     )
 
     fun setRange(range: InsightRange) {
@@ -147,6 +163,7 @@ class InsightsViewModel(
         sleep: List<SleepSession>,
         workouts: List<Workout>,
         habitItems: List<TrackedItem>,
+        goals: Goals,
     ): InsightsUi {
         val end = LocalDate.now()
         val earliest = allDays.minOfOrNull { LocalDate.parse(it.date) }
@@ -214,10 +231,10 @@ class InsightsViewModel(
 
         val stepGoalDates = allDays.mapNotNull { day ->
             val c = day.steps?.count ?: return@mapNotNull null
-            if (c >= DefaultGoals.STEPS) LocalDate.parse(day.date) else null
+            if (c >= goals.steps) LocalDate.parse(day.date) else null
         }.toSet()
         val waterGoalDates = allDays.mapNotNull { day ->
-            if (day.waterTotalMl >= DefaultGoals.WATER_ML) LocalDate.parse(day.date) else null
+            if (day.waterTotalMl >= goals.waterMl) LocalDate.parse(day.date) else null
         }.toSet()
 
         return InsightsUi(
@@ -246,6 +263,8 @@ class InsightsViewModel(
             stepsGoalBest = bestStreak(stepGoalDates),
             waterGoalStreak = currentStreak(waterGoalDates, end),
             waterGoalBest = bestStreak(waterGoalDates),
+            stepsGoal = goals.steps,
+            waterGoal = goals.waterMl,
         )
     }
 
@@ -260,6 +279,7 @@ class InsightsViewModel(
                     sleepRepository = container.sleepRepository,
                     workoutRepository = container.workoutRepository,
                     habitRepository = container.habitRepository,
+                    profileRepository = container.profileRepository,
                 )
             }
         }

@@ -95,7 +95,7 @@ fun MainShell(uid: String, container: AppContainer) {
                 InsightsScreen(uid = uid, container = container)
             }
             composable(Routes.Settings) {
-                SettingsScreen(container = container)
+                SettingsScreen(uid = uid, container = container)
             }
         }
     }

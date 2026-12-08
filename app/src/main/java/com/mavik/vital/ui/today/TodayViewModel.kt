@@ -15,6 +15,8 @@ import com.mavik.vital.data.days.DayRepository
 import com.mavik.vital.data.health.HealthConnectStatus
 import com.mavik.vital.data.health.HealthConnectStepsReader
 import com.mavik.vital.data.metrics.MetricsSync
+import com.mavik.vital.data.profile.Profile
+import com.mavik.vital.data.profile.ProfileRepository
 import com.mavik.vital.data.sleep.OpenSessionRef
 import com.mavik.vital.data.sleep.SleepController
 import com.mavik.vital.data.sleep.SleepPrefs
@@ -62,10 +64,15 @@ class TodayViewModel(
     private val habitRepository: ChecklistRepository,
     private val medicineRepository: ChecklistRepository,
     private val workoutRepository: WorkoutRepository,
+    private val profileRepository: ProfileRepository,
 ) : ViewModel() {
 
     private val _dayKey = MutableStateFlow(LocalDate.now().toString())
     val dayKey: StateFlow<String> = _dayKey.asStateFlow()
+
+    val profile: StateFlow<Profile> = profileRepository.observe(uid)
+        .catch { Log.e(TAG, "Profile failed", it); emit(Profile()) }
+        .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), Profile())
 
     val dayData: StateFlow<DayData?> = _dayKey
         .flatMapLatest { key -> dayRepository.observeDay(uid, key) }
@@ -322,6 +329,7 @@ class TodayViewModel(
                     habitRepository = container.habitRepository,
                     medicineRepository = container.medicineRepository,
                     workoutRepository = container.workoutRepository,
+                    profileRepository = container.profileRepository,
                 )
             }
         }
