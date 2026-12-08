@@ -1,3 +1,5 @@
+<p align="center"><img src="docs/images/icon.svg" width="96" alt="Vital app icon"></p>
+
 # Vital
 
 A personal, single-user Android app for daily health, fitness and personality tracking.
@@ -7,6 +9,29 @@ Warm, calm, paper-like — a well-kept notebook, not a sci-fi dashboard.
 - **Package:** `com.mavik.vital`
 - **Build spec:** see `AGENTS.md`
 - **Design system:** see `DESIGN.md` (source of truth for colour, type, components) and `design/preview.html` (visual reference).
+
+## Screenshots
+
+The Today screen on a phone (dark mode, no data logged yet):
+
+<p>
+  <img src="docs/images/today-top.png" width="260" alt="Today: sleep toggle, weight, blood pressure, steps and screen time">
+  <img src="docs/images/today-middle.png" width="260" alt="Today: water quick-add, outdoor time, workouts and mood">
+  <img src="docs/images/today-bottom.png" width="260" alt="Today: habits, medicines, food, journal and body check-in">
+</p>
+
+Design mockup with sample data, light and dark (from `design/preview.html`):
+
+<p><img src="docs/images/design-mockup.png" width="560" alt="Design mockup of the Today screen in light and dark mode with sample data"></p>
+
+## What it tracks
+
+- **Every day:** morning and night weight, morning and evening blood pressure (with pulse and category),
+  steps (Health Connect), water, sleep (on/off toggle), screen time.
+- **Extras:** workouts, mood / energy / stress, sleep quality, habits, medicines and supplements, food,
+  outdoor time, journal.
+- **Every 15 or 30 days:** a guided tape-measure body check-in (13 sites) with optional progress photos
+  kept only on the phone, plus an optional AI analysis using any OpenAI- or Anthropic-compatible model.
 
 ## Prerequisites
 
