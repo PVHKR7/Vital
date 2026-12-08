@@ -18,6 +18,7 @@ Package: `com.mavik.vital`. Data: Cloud Firestore under `users/{uid}`, Google si
 | Website deploy | run `./deploy-website.sh` (pushes `website/` to the `gh-pages` branch) |
 | APK download | GitHub release "Vital" — `releases/latest/download/Vital.apk` (replace with `gh release upload Vital Vital.apk --clobber`) |
 | Firebase config | `app/google-services.json` — git-ignored, never commit it |
+| Delete account code | `data/account/AccountDeleter.kt`, `AuthRepository.deleteAccount()`, `ui/settings/DeleteAccountDialog.kt` |
 | AI key | entered inside the app only; encrypted with Android Keystore; never in git/logs/exports |
 
 ## 3. Status
@@ -53,6 +54,12 @@ insights, settings + export, body check-ins, AI analysis, smoothness + motion). 
 - **Hosted/other users:** others installing the APK use *your* Firebase project (data separated per account).
   If Google sign-in is in "Testing" mode, only listed test users can sign in. Anyone building from source
   needs their own Firebase project and `google-services.json` (their debug SHA-1 differs).
+
+- **Delete account needs a recent login.** Firebase refuses `user.delete()` unless the sign-in is fresh, so the
+  app re-authenticates with Google first (Credential Manager). Order matters: re-auth, then Firestore, then
+  local data, then the Firebase user last. Firestore collections are deleted client-side in batches of 400
+  (`Source.SERVER`, 120 s timeout) because the client has no recursive delete. If it fails midway the user can
+  just run it again. Everything cloud-side is removed; Firebase Auth is the last thing to go.
 
 ## 5. What to do next (rough priority)
 1. Test on the phone: **Delete account and data** (Settings → Account; use a throwaway Google account, it wipes
