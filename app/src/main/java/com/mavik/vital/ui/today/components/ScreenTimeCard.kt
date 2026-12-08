@@ -32,6 +32,7 @@ fun ScreenTimeCard(
     onSave: (Int) -> Unit,
     onRequestUsageAccess: () -> Unit,
     modifier: Modifier = Modifier,
+    goalMinutes: Int = DefaultGoals.SCREEN_TIME_MINUTES,
 ) {
     var showSheet by remember { mutableStateOf(false) }
 
@@ -46,8 +47,8 @@ fun ScreenTimeCard(
         GoalCardBody(
             metric = Metric.SCREEN,
             value = minutes?.let { formatDuration(it) },
-            goalCaption = "limit ${formatDuration(DefaultGoals.SCREEN_TIME_MINUTES)}",
-            progress = (minutes ?: 0).toFloat() / DefaultGoals.SCREEN_TIME_MINUTES,
+            goalCaption = "limit ${formatDuration(goalMinutes)}",
+            progress = (minutes ?: 0).toFloat() / goalMinutes.coerceAtLeast(1),
             source = screenTime?.source,
             updatedAt = screenTime?.updatedAt,
         )

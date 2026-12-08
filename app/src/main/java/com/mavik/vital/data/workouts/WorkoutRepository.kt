@@ -44,6 +44,11 @@ class WorkoutRepository(
         awaitClose { registration.remove() }
     }
 
+    suspend fun fetchAll(uid: String): List<Workout> =
+        col(uid).get().await()
+            .documents.mapNotNull { it.toWorkout() }
+            .sortedBy { it.date }
+
     suspend fun add(
         uid: String,
         dayKey: String,

@@ -39,11 +39,12 @@ fun WaterCard(
     log: List<WaterEntry>,
     onQuickAdd: (Int) -> Unit,
     modifier: Modifier = Modifier,
+    goalMl: Int = DefaultGoals.WATER_ML,
 ) {
     var showCustom by remember { mutableStateOf(false) }
     val color = LocalMetricColors.current.color(Metric.WATER)
     val (value, unit) = formatWater(totalMl)
-    val (goal, goalUnit) = formatWater(DefaultGoals.WATER_ML)
+    val (goal, goalUnit) = formatWater(goalMl)
 
     MetricCard(metric = Metric.WATER, label = "Water", modifier = modifier) {
         Spacer(Modifier.height(14.dp))
@@ -57,7 +58,7 @@ fun WaterCard(
         }
         CardCaption("of $goal $goalUnit")
         Spacer(Modifier.height(12.dp))
-        ProgressBar(progress = totalMl.toFloat() / DefaultGoals.WATER_ML, color = color)
+        ProgressBar(progress = totalMl.toFloat() / goalMl.coerceAtLeast(1), color = color)
         Spacer(Modifier.height(12.dp))
         Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
             Pill("+250 ml", Modifier.weight(1f)) { onQuickAdd(250) }

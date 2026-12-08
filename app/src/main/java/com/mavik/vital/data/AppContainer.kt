@@ -6,8 +6,10 @@ import com.google.firebase.firestore.FirebaseFirestore
 import com.mavik.vital.data.auth.AuthRepository
 import com.mavik.vital.data.checklist.ChecklistRepository
 import com.mavik.vital.data.days.DayRepository
+import com.mavik.vital.data.export.ExportRepository
 import com.mavik.vital.data.health.HealthConnectStepsReader
 import com.mavik.vital.data.metrics.MetricsSync
+import com.mavik.vital.data.profile.ProfileRepository
 import com.mavik.vital.data.sleep.SleepController
 import com.mavik.vital.data.sleep.SleepNotifier
 import com.mavik.vital.data.sleep.SleepPrefs
@@ -19,7 +21,7 @@ import com.mavik.vital.data.workouts.WorkoutRepository
  * Manual dependency container (no DI framework). Instantiated once in [com.mavik.vital.VitalApplication].
  */
 class AppContainer(context: Context) {
-    private val appContext = context.applicationContext
+    val appContext: Context = context.applicationContext
     private val firestore by lazy { FirebaseFirestore.getInstance() }
 
     val authRepository: AuthRepository by lazy {
@@ -27,6 +29,8 @@ class AppContainer(context: Context) {
     }
 
     val dayRepository: DayRepository by lazy { DayRepository(firestore) }
+
+    val profileRepository: ProfileRepository by lazy { ProfileRepository(firestore) }
 
     val sleepRepository: SleepRepository by lazy { SleepRepository(firestore) }
 
@@ -57,4 +61,15 @@ class AppContainer(context: Context) {
     }
 
     val workoutRepository: WorkoutRepository by lazy { WorkoutRepository(firestore) }
+
+    val exportRepository: ExportRepository by lazy {
+        ExportRepository(
+            profileRepository = profileRepository,
+            dayRepository = dayRepository,
+            sleepRepository = sleepRepository,
+            workoutRepository = workoutRepository,
+            habitRepository = habitRepository,
+            medicineRepository = medicineRepository,
+        )
+    }
 }

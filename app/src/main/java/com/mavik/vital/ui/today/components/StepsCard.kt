@@ -33,6 +33,7 @@ fun StepsCard(
     onRequestHealthConnect: () -> Unit,
     onInstallHealthConnect: () -> Unit,
     modifier: Modifier = Modifier,
+    goalSteps: Int = DefaultGoals.STEPS,
 ) {
     var showSheet by remember { mutableStateOf(false) }
 
@@ -47,8 +48,8 @@ fun StepsCard(
         GoalCardBody(
             metric = Metric.STEPS,
             value = count?.let { formatInt(it) },
-            goalCaption = "of ${formatInt(DefaultGoals.STEPS)}",
-            progress = (count ?: 0).toFloat() / DefaultGoals.STEPS,
+            goalCaption = "of ${formatInt(goalSteps)}",
+            progress = (count ?: 0).toFloat() / goalSteps.coerceAtLeast(1),
             source = steps?.source,
             updatedAt = steps?.updatedAt,
         )

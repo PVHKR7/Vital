@@ -22,7 +22,6 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.viewmodel.compose.viewModel
 import com.mavik.vital.data.AppContainer
-import com.mavik.vital.data.DefaultGoals
 import com.mavik.vital.domain.insights.InsightRange
 import com.mavik.vital.ui.components.SegmentedControl
 import com.mavik.vital.ui.theme.LocalMetricColors
@@ -97,7 +96,7 @@ fun InsightsScreen(uid: String, container: AppContainer) {
                     series = ui.steps,
                     color = metrics.color(Metric.STEPS),
                     tint = metrics.tint(Metric.STEPS),
-                    goal = DefaultGoals.STEPS.toDouble(),
+                    goal = ui.stepsGoal.toDouble(),
                 )
             }
         }
@@ -113,7 +112,7 @@ fun InsightsScreen(uid: String, container: AppContainer) {
                     series = ui.water,
                     color = metrics.color(Metric.WATER),
                     tint = metrics.tint(Metric.WATER),
-                    goal = DefaultGoals.WATER_ML.toDouble(),
+                    goal = ui.waterGoal.toDouble(),
                 )
             }
         }

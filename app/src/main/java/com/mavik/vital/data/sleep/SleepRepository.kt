@@ -119,6 +119,11 @@ class SleepRepository(
         ),
     )
 
+    suspend fun fetchAll(uid: String): List<SleepSession> =
+        sleepCol(uid).get().await()
+            .documents.mapNotNull { it.toSleepSession() }
+            .sortedBy { it.start }
+
     /** Adds a finished session the user forgot to track. */
     suspend fun addFinished(
         uid: String,
