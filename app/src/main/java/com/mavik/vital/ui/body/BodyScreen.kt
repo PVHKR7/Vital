@@ -25,6 +25,7 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.viewmodel.compose.viewModel
 import com.mavik.vital.data.AppContainer
+import com.mavik.vital.domain.body.CheckInDueStatus
 import com.mavik.vital.domain.body.formatOneDecimal
 import com.mavik.vital.ui.components.VitalTextButton
 import com.mavik.vital.ui.insights.VitalLineChart
@@ -87,7 +88,20 @@ fun BodyScreen(
                         MetaLine("Morning weight 7-day avg", "${formatOneDecimal(it)} kg")
                     }
                     Spacer(Modifier.height(8.dp))
-                    VitalTextButton("New check-in", onClick = onStartCheckIn)
+                    if (ui.due.isDue) {
+                        VitalTextButton("New check-in", onClick = onStartCheckIn)
+                    } else {
+                        val days = (ui.due as? CheckInDueStatus.InDays)?.days
+                        Text(
+                            if (days != null) {
+                                "Next check-in in $days day${if (days == 1) "" else "s"} (every ${ui.intervalDays} days)"
+                            } else {
+                                "Check-ins are every ${ui.intervalDays} days"
+                            },
+                            style = VitalTypography.caption,
+                            color = colors.ink3,
+                        )
+                    }
                 }
             }
         }
@@ -155,11 +169,52 @@ fun BodyScreen(
         }
 
         item {
-            Text(
-                "AI analysis arrives in a later milestone.",
-                style = VitalTypography.caption,
-                color = colors.ink3,
-            )
+            Surface(
+                shape = RoundedCornerShape(20.dp),
+                color = colors.surface,
+                border = BorderStroke(1.dp, colors.hairline),
+                modifier = Modifier.fillMaxWidth(),
+            ) {
+                // photoTick forces recomposition after delete/save
+                @Suppress("UNUSED_EXPRESSION")
+                ui.photoTick
+                ComparePhotosCard(
+                    photoStore = container.photoStore,
+                    dates = ui.photoDates,
+                    onDelete = viewModel::deletePhoto,
+                )
+            }
+        }
+
+        item {
+            Surface(
+                shape = RoundedCornerShape(20.dp),
+                color = colors.surface,
+                border = BorderStroke(1.dp, colors.hairline),
+                modifier = Modifier.fillMaxWidth(),
+            ) {
+                AiAnalysisCard(
+                    analysis = ui.latestAnalysis,
+                    past = ui.analyses,
+                    canAnalyse = ui.measurements.size >= 2,
+                    providerConfigured = ui.aiSettings.isConfigured,
+                    includePhotos = ui.includePhotos,
+                    supportsImages = ui.aiSettings.supportsImages,
+                    analysing = ui.analysing,
+                    error = ui.analyseError,
+                    showPrivacyDialog = ui.showPrivacyDialog,
+                    privacyHost = ui.aiSettings.host,
+                    onIncludePhotosChange = viewModel::setIncludePhotos,
+                    onAnalyse = viewModel::requestAnalyse,
+                    onConfirmPrivacy = viewModel::confirmPrivacy,
+                    onCancelPrivacy = viewModel::cancelPrivacy,
+                    onConfirmReanalyse = viewModel::askReanalyse,
+                    showReanalyseConfirm = ui.showReanalyseConfirm,
+                    onDismissReanalyse = viewModel::dismissReanalyse,
+                    onSelectPast = { viewModel.selectAnalysis(it.checkInDate) },
+                    selectedPastDate = ui.selectedAnalysisDate,
+                )
+            }
         }
     }
 }

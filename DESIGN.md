@@ -193,11 +193,16 @@ Sentence case everywhere. No ALL CAPS except 2–3 letter units if needed.
 
 ### AI analysis card
 - Plain `surface` card like every other card. Icon `insights` in a forest tint square, title "Analysis",
-  caption "Claude · 7 Dec, compared with 22 Nov".
+  caption "<model name> · 7 Dec, compared with 22 Nov" (add " · with photos" when photos were sent).
 - Content order: headline (`heading`), then short sections "Losing", "Gaining", "Steady", "Left vs right",
-  "What's working", "Focus next" — each a small label + 1–3 short lines in `body`.
+  "Photos" (only if photos were sent), "What's working", "Focus next" — each a small label + 1–3 short lines in `body`.
 - No sparkle icons, no gradient borders, no "AI magic" wording, no typing animation. It should read like a
   coach's note, not a feature banner.
+- Above the Analyse button: an "Include progress photos" switch (default off), disabled with the caption
+  "This model can't read images" when the configured model failed the image test.
+- Progress photos in the check-in flow and "Compare photos": photos in 20 dp-radius frames on `surfaceSunken`,
+  pose label (Front / Side / Back) in `ink2` caption above each; side-by-side compare with dates under each photo.
+  No filters, no overlays, no before/after banners.
 - Loading: a thin indeterminate progress bar in the card + "Analysing your check-in…". Errors as one plain line
   with a "Try again" text button.
 

@@ -8,6 +8,9 @@ import androidx.lifecycle.viewModelScope
 import androidx.lifecycle.viewmodel.initializer
 import androidx.lifecycle.viewmodel.viewModelFactory
 import com.mavik.vital.data.AppContainer
+import com.mavik.vital.data.ai.AiApiFormat
+import com.mavik.vital.data.ai.AiPrefs
+import com.mavik.vital.data.ai.AiProviderSettings
 import com.mavik.vital.data.checklist.ChecklistRepository
 import com.mavik.vital.data.checklist.TrackedItem
 import com.mavik.vital.data.export.ExportRepository
@@ -20,6 +23,9 @@ import com.mavik.vital.data.profile.ProfileRepository
 import com.mavik.vital.data.profile.Reminders
 import com.mavik.vital.data.reminders.ReminderScheduler
 import com.mavik.vital.data.usage.UsageStatsScreenTimeReader
+import com.mavik.vital.domain.ai.AiClientFactory
+import com.mavik.vital.domain.ai.AiResult
+import com.mavik.vital.domain.ai.createForestGreenTestJpeg
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
@@ -44,6 +50,8 @@ class SettingsViewModel(
     private val exportRepository: ExportRepository,
     private val stepsReader: HealthConnectStepsReader,
     private val screenTimeReader: UsageStatsScreenTimeReader,
+    private val aiPrefs: AiPrefs,
+    private val aiClientFactory: AiClientFactory,
     private val doSignOut: () -> Unit,
 ) : ViewModel() {
 
@@ -68,6 +76,16 @@ class SettingsViewModel(
     private val _exporting = MutableStateFlow(false)
     val exporting: StateFlow<Boolean> = _exporting.asStateFlow()
 
+    val aiSettings: StateFlow<AiProviderSettings> = aiPrefs.settings
+        .catch { Log.e(TAG, "AI prefs failed", it); emit(AiProviderSettings()) }
+        .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), AiProviderSettings())
+
+    private val _aiTestStatus = MutableStateFlow<String?>(null)
+    val aiTestStatus: StateFlow<String?> = _aiTestStatus.asStateFlow()
+
+    private val _aiTesting = MutableStateFlow(false)
+    val aiTesting: StateFlow<Boolean> = _aiTesting.asStateFlow()
+
     val healthConnectPermissions: Set<String> = stepsReader.permissions
 
     init {
@@ -75,6 +93,51 @@ class SettingsViewModel(
             profile.collect { ReminderScheduler.sync(appContext, it.reminders) }
         }
         refreshPermissions()
+    }
+
+    fun saveAiProvider(
+        format: AiApiFormat,
+        baseUrl: String,
+        model: String,
+        apiKey: String?,
+    ) = write {
+        aiPrefs.saveProvider(format, baseUrl, model, apiKey)
+        _aiTestStatus.value = "Saved"
+    }
+
+    fun removeAiProvider() = write {
+        aiPrefs.clearAll()
+        _aiTestStatus.value = "Provider removed"
+    }
+
+    fun testAiProvider() {
+        viewModelScope.launch {
+            _aiTesting.value = true
+            _aiTestStatus.value = null
+            try {
+                val client = aiClientFactory.createOrNull()
+                if (client == null) {
+                    _aiTestStatus.value = "Save a provider first"
+                    return@launch
+                }
+                val text = when (val r = client.testText()) {
+                    is AiResult.Ok -> "Text ✓"
+                    is AiResult.Err -> "Text: ${r.message}"
+                }
+                val images = when (val r = client.testImages(createForestGreenTestJpeg())) {
+                    is AiResult.Ok -> if (r.value) "Images ✓" else "This model can't read images — photos will be skipped"
+                    is AiResult.Err -> "Images: ${r.message}"
+                }
+                _aiTestStatus.value = "$text · $images"
+            } catch (e: CancellationException) {
+                throw e
+            } catch (e: Exception) {
+                Log.e(TAG, "AI test failed", e)
+                _aiTestStatus.value = "Test failed"
+            } finally {
+                _aiTesting.value = false
+            }
+        }
     }
 
     fun refreshPermissions() {
@@ -179,6 +242,8 @@ class SettingsViewModel(
                     exportRepository = container.exportRepository,
                     stepsReader = container.healthConnectStepsReader,
                     screenTimeReader = container.usageStatsScreenTimeReader,
+                    aiPrefs = container.aiPrefs,
+                    aiClientFactory = container.aiClientFactory,
                     doSignOut = { container.authRepository.signOut() },
                 )
             }
