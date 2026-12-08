@@ -42,10 +42,17 @@ import com.mavik.vital.ui.theme.LocalVitalColors
 import com.mavik.vital.ui.theme.VitalTypography
 import com.mavik.vital.ui.today.components.BpCard
 import com.mavik.vital.ui.today.components.DateHeader
+import com.mavik.vital.ui.today.components.FoodCard
+import com.mavik.vital.ui.today.components.HabitsCard
+import com.mavik.vital.ui.today.components.JournalCard
+import com.mavik.vital.ui.today.components.MedicinesCard
+import com.mavik.vital.ui.today.components.MoodCard
+import com.mavik.vital.ui.today.components.OutdoorCard
 import com.mavik.vital.ui.today.components.ScreenTimeCard
 import com.mavik.vital.ui.today.components.StepsCard
 import com.mavik.vital.ui.today.components.WaterCard
 import com.mavik.vital.ui.today.components.WeightCard
+import com.mavik.vital.ui.today.components.WorkoutsCard
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withTimeoutOrNull
 import java.time.Instant
@@ -65,6 +72,11 @@ fun TodayScreen(uid: String, container: AppContainer) {
     val pendingQuality by viewModel.pendingQuality.collectAsState()
     val stepsAccess by viewModel.stepsAccess.collectAsState()
     val screenTimeAccess by viewModel.screenTimeAccess.collectAsState()
+    val workouts by viewModel.workouts.collectAsState()
+    val habits by viewModel.habits.collectAsState()
+    val medicines by viewModel.medicines.collectAsState()
+    val habitStreaks by viewModel.habitStreaks.collectAsState()
+    val medicineStreaks by viewModel.medicineStreaks.collectAsState()
     val colors = LocalVitalColors.current
     val context = LocalContext.current
 
@@ -184,10 +196,68 @@ fun TodayScreen(uid: String, container: AppContainer) {
                 }
             }
             item {
-                WaterCard(
-                    totalMl = day?.waterTotalMl ?: 0,
-                    log = day?.waterLog.orEmpty(),
-                    onQuickAdd = onQuickAddWater,
+                Row(
+                    modifier = Modifier.fillMaxWidth().height(IntrinsicSize.Min),
+                    horizontalArrangement = Arrangement.spacedBy(12.dp),
+                ) {
+                    WaterCard(
+                        totalMl = day?.waterTotalMl ?: 0,
+                        log = day?.waterLog.orEmpty(),
+                        onQuickAdd = onQuickAddWater,
+                        modifier = Modifier.weight(1f).fillMaxHeight(),
+                    )
+                    OutdoorCard(
+                        minutes = day?.outdoorMinutes,
+                        onSave = viewModel::setOutdoorMinutes,
+                        modifier = Modifier.weight(1f).fillMaxHeight(),
+                    )
+                }
+            }
+            item {
+                WorkoutsCard(
+                    workouts = workouts,
+                    onAdd = viewModel::addWorkout,
+                    onUpdate = viewModel::updateWorkout,
+                )
+            }
+            item {
+                MoodCard(
+                    mood = day?.mood,
+                    energy = day?.energy,
+                    stress = day?.stress,
+                    onSave = viewModel::setMoodEnergyStress,
+                )
+            }
+            item {
+                HabitsCard(
+                    items = habits,
+                    checked = day?.habits.orEmpty(),
+                    streaks = habitStreaks,
+                    onToggle = viewModel::setHabitChecked,
+                    onAdd = viewModel::addHabit,
+                    onArchive = viewModel::archiveHabit,
+                )
+            }
+            item {
+                MedicinesCard(
+                    items = medicines,
+                    checked = day?.medicines.orEmpty(),
+                    streaks = medicineStreaks,
+                    onToggle = viewModel::setMedicineChecked,
+                    onAdd = viewModel::addMedicine,
+                    onArchive = viewModel::archiveMedicine,
+                )
+            }
+            item {
+                FoodCard(
+                    food = day?.food,
+                    onSave = viewModel::setFood,
+                )
+            }
+            item {
+                JournalCard(
+                    journal = day?.journal,
+                    onSave = viewModel::setJournal,
                 )
             }
         }

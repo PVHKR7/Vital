@@ -8,6 +8,8 @@ import androidx.lifecycle.viewmodel.initializer
 import androidx.lifecycle.viewmodel.viewModelFactory
 import com.google.firebase.Timestamp
 import com.mavik.vital.data.AppContainer
+import com.mavik.vital.data.checklist.ChecklistRepository
+import com.mavik.vital.data.checklist.TrackedItem
 import com.mavik.vital.data.days.DayData
 import com.mavik.vital.data.days.DayRepository
 import com.mavik.vital.data.health.HealthConnectStatus
@@ -19,6 +21,10 @@ import com.mavik.vital.data.sleep.SleepPrefs
 import com.mavik.vital.data.sleep.SleepRepository
 import com.mavik.vital.data.sleep.SleepSession
 import com.mavik.vital.data.usage.UsageStatsScreenTimeReader
+import com.mavik.vital.data.workouts.Workout
+import com.mavik.vital.data.workouts.WorkoutRepository
+import com.mavik.vital.domain.streak.checkedDatesFor
+import com.mavik.vital.domain.streak.currentStreak
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -26,6 +32,7 @@ import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.catch
+import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.flatMapLatest
 import kotlinx.coroutines.flow.flowOf
 import kotlinx.coroutines.flow.stateIn
@@ -52,6 +59,9 @@ class TodayViewModel(
     private val metricsSync: MetricsSync,
     private val stepsReader: HealthConnectStepsReader,
     private val screenTimeReader: UsageStatsScreenTimeReader,
+    private val habitRepository: ChecklistRepository,
+    private val medicineRepository: ChecklistRepository,
+    private val workoutRepository: WorkoutRepository,
 ) : ViewModel() {
 
     private val _dayKey = MutableStateFlow(LocalDate.now().toString())
@@ -76,6 +86,37 @@ class TodayViewModel(
         .flatMapLatest { id -> if (id == null) flowOf(null) else sleepRepository.observeSession(uid, id) }
         .catch { Log.e(TAG, "Pending quality failed", it); emit(null) }
         .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), null)
+
+    val workouts: StateFlow<List<Workout>> = _dayKey
+        .flatMapLatest { key -> workoutRepository.observeForDay(uid, key) }
+        .catch { Log.e(TAG, "Workouts failed", it); emit(emptyList()) }
+        .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), emptyList())
+
+    val habits: StateFlow<List<TrackedItem>> = habitRepository.observeActive(uid)
+        .catch { Log.e(TAG, "Habits failed", it); emit(emptyList()) }
+        .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), emptyList())
+
+    val medicines: StateFlow<List<TrackedItem>> = medicineRepository.observeActive(uid)
+        .catch { Log.e(TAG, "Medicines failed", it); emit(emptyList()) }
+        .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), emptyList())
+
+    /** Day docs used for streak maths (last [STREAK_LOOKBACK_DAYS] through selected day). */
+    private val streakDays: StateFlow<List<DayData>> = _dayKey
+        .flatMapLatest { key ->
+            val end = LocalDate.parse(key)
+            val start = end.minusDays(STREAK_LOOKBACK_DAYS)
+            dayRepository.observeDaysInRange(uid, start, end)
+        }
+        .catch { Log.e(TAG, "Streak days failed", it); emit(emptyList()) }
+        .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), emptyList())
+
+    val habitStreaks: StateFlow<Map<String, Int>> = combine(habits, streakDays, _dayKey) { items, days, key ->
+        streaksFor(items, days.associate { it.date to it.habits }, LocalDate.parse(key))
+    }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), emptyMap())
+
+    val medicineStreaks: StateFlow<Map<String, Int>> = combine(medicines, streakDays, _dayKey) { items, days, key ->
+        streaksFor(items, days.associate { it.date to it.medicines }, LocalDate.parse(key))
+    }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), emptyMap())
 
     private val _stepsAccess = MutableStateFlow(
         StepsAccess(stepsReader.status(), hasPermission = false),
@@ -195,6 +236,54 @@ class TodayViewModel(
         write { sleepRepository.addFinished(uid, start, end, quality) }
     }
 
+    fun setMoodEnergyStress(mood: Int?, energy: Int?, stress: Int?) {
+        write { dayRepository.setMoodEnergyStress(uid, _dayKey.value, mood, energy, stress) }
+    }
+
+    fun setFood(cleanScore: Int, proteinG: Int?) {
+        write { dayRepository.setFood(uid, _dayKey.value, cleanScore, proteinG) }
+    }
+
+    fun setOutdoorMinutes(minutes: Int) {
+        write { dayRepository.setOutdoorMinutes(uid, _dayKey.value, minutes) }
+    }
+
+    fun setJournal(text: String) {
+        write { dayRepository.setJournal(uid, _dayKey.value, text) }
+    }
+
+    fun setHabitChecked(id: String, checked: Boolean) {
+        write { dayRepository.setChecklistChecked(uid, _dayKey.value, "habits", id, checked) }
+    }
+
+    fun setMedicineChecked(id: String, checked: Boolean) {
+        write { dayRepository.setChecklistChecked(uid, _dayKey.value, "medicines", id, checked) }
+    }
+
+    fun addHabit(name: String) {
+        write { habitRepository.add(uid, name, order = habits.value.size) }
+    }
+
+    fun archiveHabit(id: String) {
+        write { habitRepository.archive(uid, id) }
+    }
+
+    fun addMedicine(name: String) {
+        write { medicineRepository.add(uid, name, order = medicines.value.size) }
+    }
+
+    fun archiveMedicine(id: String) {
+        write { medicineRepository.archive(uid, id) }
+    }
+
+    fun addWorkout(type: String, minutes: Int, effort: Int, note: String) {
+        write { workoutRepository.add(uid, _dayKey.value, type, minutes, effort, note) }
+    }
+
+    fun updateWorkout(id: String, type: String, minutes: Int, effort: Int, note: String) {
+        write { workoutRepository.update(uid, id, type, minutes, effort, note) }
+    }
+
     private fun write(block: suspend () -> Unit) {
         viewModelScope.launch {
             try {
@@ -209,6 +298,15 @@ class TodayViewModel(
 
     companion object {
         private const val TAG = "Vital"
+        private const val STREAK_LOOKBACK_DAYS = 180L
+
+        private fun streaksFor(
+            items: List<TrackedItem>,
+            checksByDay: Map<String, Map<String, Boolean>>,
+            asOf: LocalDate,
+        ): Map<String, Int> = items.associate { item ->
+            item.id to currentStreak(checkedDatesFor(item.id, checksByDay), asOf)
+        }
 
         fun factory(uid: String, container: AppContainer): ViewModelProvider.Factory = viewModelFactory {
             initializer {
@@ -221,6 +319,9 @@ class TodayViewModel(
                     metricsSync = container.metricsSync,
                     stepsReader = container.healthConnectStepsReader,
                     screenTimeReader = container.usageStatsScreenTimeReader,
+                    habitRepository = container.habitRepository,
+                    medicineRepository = container.medicineRepository,
+                    workoutRepository = container.workoutRepository,
                 )
             }
         }

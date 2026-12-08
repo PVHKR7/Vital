@@ -66,6 +66,7 @@ fun MetricCard(
     modifier: Modifier = Modifier,
     onClick: (() -> Unit)? = null,
     showChevron: Boolean = onClick != null,
+    icon: ImageVector? = null,
     content: @Composable ColumnScope.() -> Unit,
 ) {
     val metricColors = LocalMetricColors.current
@@ -88,7 +89,7 @@ fun MetricCard(
                     modifier = Modifier.size(32.dp).background(tint, RoundedCornerShape(10.dp)),
                     contentAlignment = Alignment.Center,
                 ) {
-                    Icon(metric.icon(), contentDescription = null, tint = color, modifier = Modifier.size(20.dp))
+                    Icon(icon ?: metric.icon(), contentDescription = null, tint = color, modifier = Modifier.size(20.dp))
                 }
                 Spacer(Modifier.width(10.dp))
                 Text(label, style = VitalTypography.label, color = MaterialTheme.colorScheme.onSurfaceVariant)
