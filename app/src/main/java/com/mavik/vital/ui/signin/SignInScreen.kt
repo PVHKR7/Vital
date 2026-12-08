@@ -21,6 +21,7 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.viewmodel.compose.viewModel
 import com.mavik.vital.data.AppContainer
+import com.mavik.vital.ui.AgreementText
 import com.mavik.vital.ui.theme.VitalTypography
 
 @Composable
@@ -67,6 +68,12 @@ fun SignInScreen(container: AppContainer) {
                 Text(text = "Sign in with Google", style = VitalTypography.label)
             }
         }
+        Spacer(Modifier.height(16.dp))
+        AgreementText(
+            style = VitalTypography.caption.copy(textAlign = TextAlign.Center),
+            textColor = MaterialTheme.colorScheme.onSurfaceVariant,
+            linkColor = MaterialTheme.colorScheme.primary,
+        )
         state.error?.let { message ->
             Spacer(Modifier.height(16.dp))
             Text(

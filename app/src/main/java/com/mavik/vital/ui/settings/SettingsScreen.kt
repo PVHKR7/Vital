@@ -293,6 +293,21 @@ fun SettingsScreen(uid: String, container: AppContainer) {
         }
 
         item {
+            val uriHandler = androidx.compose.ui.platform.LocalUriHandler.current
+            SettingsCard(title = "Legal") {
+                SecondaryButton(
+                    text = "Privacy Policy",
+                    onClick = { uriHandler.openUri(com.mavik.vital.ui.LegalLinks.PRIVACY_URL) },
+                )
+                Spacer(Modifier.height(8.dp))
+                SecondaryButton(
+                    text = "Terms of Use",
+                    onClick = { uriHandler.openUri(com.mavik.vital.ui.LegalLinks.TERMS_URL) },
+                )
+            }
+        }
+
+        item {
             Spacer(Modifier.height(8.dp))
             SecondaryButton(text = "Sign out", onClick = viewModel::signOut)
         }

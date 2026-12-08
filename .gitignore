@@ -27,3 +27,6 @@ captures/
 .externalNativeBuild/
 .cxx/
 .cursor/
+
+# macOS metadata on external drives
+._*
