@@ -3,12 +3,12 @@ package com.mavik.vital.ui
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.collectAsState
 import com.mavik.vital.data.AppContainer
+import com.mavik.vital.ui.main.MainShell
 import com.mavik.vital.ui.signin.SignInScreen
-import com.mavik.vital.ui.today.TodayScreen
 
 /**
  * Root of the app: shows the sign-in screen when signed out,
- * otherwise the Today screen.
+ * otherwise the main shell (Today · History · Insights · Settings).
  */
 @Composable
 fun AppRoot(container: AppContainer) {
@@ -17,6 +17,6 @@ fun AppRoot(container: AppContainer) {
     if (currentUser == null) {
         SignInScreen(container = container)
     } else {
-        TodayScreen(uid = currentUser.uid, container = container)
+        MainShell(uid = currentUser.uid, container = container)
     }
 }

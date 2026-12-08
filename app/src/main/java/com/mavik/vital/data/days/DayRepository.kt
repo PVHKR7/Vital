@@ -198,4 +198,19 @@ class DayRepository(
             }
         awaitClose { registration.remove() }
     }
+
+    /** All day docs for the user (personal single-user volume stays modest). */
+    fun observeAllDays(uid: String): Flow<List<DayData>> = callbackFlow {
+        val registration = firestore.collection("users").document(uid).collection("days")
+            .addSnapshotListener { snapshot, error ->
+                if (error != null) {
+                    close(error)
+                    return@addSnapshotListener
+                }
+                trySend(
+                    snapshot?.documents?.mapNotNull { it.toDayData() }?.sortedBy { it.date }.orEmpty(),
+                )
+            }
+        awaitClose { registration.remove() }
+    }
 }

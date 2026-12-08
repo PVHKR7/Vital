@@ -55,6 +55,21 @@ class SleepRepository(
         awaitClose { registration.remove() }
     }
 
+    /** Finished sessions whose wakeDate is in [[startKey], [endKey]] inclusive. */
+    fun observeSessionsWakingBetween(uid: String, startKey: String, endKey: String): Flow<List<SleepSession>> = callbackFlow {
+        val registration = sleepCol(uid)
+            .whereGreaterThanOrEqualTo("wakeDate", startKey)
+            .whereLessThanOrEqualTo("wakeDate", endKey)
+            .addSnapshotListener { snapshot, error ->
+                if (error != null) {
+                    close(error)
+                    return@addSnapshotListener
+                }
+                trySend(snapshot?.documents?.mapNotNull { it.toSleepSession() }?.sortedBy { it.start }.orEmpty())
+            }
+        awaitClose { registration.remove() }
+    }
+
     fun observeSession(uid: String, id: String): Flow<SleepSession?> = callbackFlow {
         val registration = sleepCol(uid).document(id).addSnapshotListener { snapshot, error ->
             if (error != null) {

@@ -25,6 +25,7 @@ import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.material3.rememberDatePickerState
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -63,8 +64,15 @@ private const val UNDO_WINDOW_MS = 4_000L
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
-fun TodayScreen(uid: String, container: AppContainer) {
+fun TodayScreen(
+    uid: String,
+    container: AppContainer,
+    initialDayKey: String? = null,
+) {
     val viewModel: TodayViewModel = viewModel(key = uid, factory = TodayViewModel.factory(uid, container))
+    LaunchedEffect(initialDayKey) {
+        initialDayKey?.let { runCatching { LocalDate.parse(it) }.getOrNull()?.let(viewModel::goToDate) }
+    }
     val dayKey by viewModel.dayKey.collectAsState()
     val day by viewModel.dayData.collectAsState()
     val openSleep by viewModel.openSleep.collectAsState()
