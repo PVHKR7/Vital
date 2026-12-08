@@ -1,0 +1,254 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Vital — a calm daily health, fitness and habit tracker for Android</title>
+<meta name="description" content="Vital is a personal Android app that tracks weight, blood pressure, steps, water, sleep, screen time, workouts, habits and body measurements — with an optional AI check-in analysis.">
+<meta name="theme-color" content="#F6F1E7">
+<link rel="icon" href="assets/icon.svg" type="image/svg+xml">
+<link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Manrope:wght@400;600;700&family=Newsreader:ital,opsz,wght@0,6..72,500;1,6..72,500&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+
+<svg width="0" height="0" style="position:absolute"><defs>
+  <symbol id="i-scale" viewBox="0 0 24 24"><rect x="4" y="4" width="16" height="16" rx="4"/><path d="M9 9.5a3 3 0 0 1 6 0"/></symbol>
+  <symbol id="i-heart" viewBox="0 0 24 24"><path d="M12 20s-7-4.4-7-10a4 4 0 0 1 7-2.4A4 4 0 0 1 19 10c0 5.6-7 10-7 10z"/></symbol>
+  <symbol id="i-steps" viewBox="0 0 24 24"><path d="M8 4c2 0 3 2 3 5s-1 5-3 5-3-1-3-3 1-7 3-7zM16 10c2 0 3 2 3 5s-1 5-3 5-3-1-3-3 1-7 3-7z"/></symbol>
+  <symbol id="i-drop" viewBox="0 0 24 24"><path d="M12 3s6 6.2 6 10.5a6 6 0 0 1-12 0C6 9.200 12 3 12 3z"/></symbol>
+  <symbol id="i-moon" viewBox="0 0 24 24"><path d="M20 14.500A8 8 0 0 1 9.500 4 8 8 0 1 0 20 14.500z"/></symbol>
+  <symbol id="i-phone" viewBox="0 0 24 24"><rect x="7" y="3" width="10" height="18" rx="2.500"/><path d="M11 18h2"/></symbol>
+  <symbol id="i-dumb" viewBox="0 0 24 24"><path d="M6 8v8M18 8v8M3 10v4M21 10v4M6 12h12"/></symbol>
+  <symbol id="i-smile" viewBox="0 0 24 24"><circle cx="12" cy="12" r="8.500"/><path d="M8.500 14a4 4 0 0 0 7 0M9 9.500h.01M15 9.500h.01"/></symbol>
+  <symbol id="i-check" viewBox="0 0 24 24"><circle cx="12" cy="12" r="8.500"/><path d="m8.500 12.200 2.400 2.400 4.600-5"/></symbol>
+  <symbol id="i-pill" viewBox="0 0 24 24"><rect x="3" y="9" width="18" height="6" rx="3" transform="rotate(-35 12 12)"/><path d="m9.500 9.500 5 5"/></symbol>
+  <symbol id="i-fork" viewBox="0 0 24 24"><path d="M7 3v8M5 3v5a2 2 0 0 0 4 0V3M7 11v10M17 3c-2 1-3 3.500-3 6s1 3 3 3v9"/></symbol>
+  <symbol id="i-sun" viewBox="0 0 24 24"><circle cx="12" cy="12" r="4"/><path d="M12 3v2M12 19v2M3 12h2M19 12h2M5.600 5.600 7 7M17 17l1.400 1.400M18.400 5.600 17 7M7 17l-1.400 1.400"/></symbol>
+  <symbol id="i-note" viewBox="0 0 24 24"><path d="M5 4h14v16H5zM8 9h8M8 13h8M8 17h5"/></symbol>
+  <symbol id="i-tape" viewBox="0 0 24 24"><rect x="3" y="8" width="18" height="8" rx="2"/><path d="M7 8v3M11 8v4M15 8v3M19 8v4"/></symbol>
+  <symbol id="i-chart" viewBox="0 0 24 24"><path d="M4 19V5M4 19h16M8 15l3-4 3 2 4-6"/></symbol>
+  <symbol id="i-gh" viewBox="0 0 24 24"><path fill="currentColor" stroke="none" d="M12 2a10 10 0 0 0-3.200 19.500c.5.100.7-.2.7-.5v-1.800c-2.800.6-3.400-1.200-3.400-1.200-.5-1.200-1.100-1.500-1.100-1.500-.9-.6.100-.6.100-.6 1 .1 1.500 1 1.500 1 .9 1.500 2.300 1.100 2.900.8.1-.7.4-1.100.6-1.400-2.200-.3-4.600-1.100-4.600-5 0-1.100.4-2 1-2.700-.1-.3-.4-1.300.1-2.700 0 0 .8-.3 2.700 1a9.300 9.300 0 0 1 5 0c1.900-1.300 2.700-1 2.700-1 .5 1.400.2 2.400.1 2.700.6.7 1 1.600 1 2.700 0 3.900-2.400 4.700-4.600 5 .4.300.7.900.7 1.800v2.700c0 .3.2.6.7.5A10 10 0 0 0 12 2z"/></symbol>
+  <symbol id="i-dl" viewBox="0 0 24 24"><path d="M12 4v11M7.500 11 12 15.500 16.500 11M5 20h14"/></symbol>
+</defs></svg>
+
+<nav><div class="wrap">
+  <a class="brand" href="#top"><img src="assets/icon.svg" alt="">Vital</a>
+  <ul><li><a href="#tracks">What it tracks</a></li><li><a href="#insights">Insights</a></li><li><a href="#body">Body</a></li><li><a href="#ai">AI</a></li><li><a href="#privacy">Privacy</a></li><li><a href="#build">Build</a></li><li><a href="#ios">iOS</a></li></ul>
+  <a class="btn btn-primary" style="height:40px;padding:0 16px;font-size:14px" href="https://github.com/PVHKR7/Vital/releases/latest/download/Vital.apk"><svg><use href="#i-dl"/></svg>Get APK</a>
+</div></nav>
+
+<header class="hero" id="top"><div class="wrap grid">
+  <div>
+    <div class="eyebrow">Personal health &amp; habit tracker · Android</div>
+    <h1>A calm place for your <em>daily numbers</em>.</h1>
+    <p>Weight, blood pressure, steps, water, sleep, workouts, habits and body measurements — logged in seconds, kept for years, shown without noise.</p>
+    <div class="cta">
+      <a class="btn btn-primary" href="https://github.com/PVHKR7/Vital/releases/latest/download/Vital.apk" download><svg><use href="#i-dl"/></svg>Download APK</a>
+      <a class="btn btn-ghost" href="https://github.com/PVHKR7/Vital" target="_blank" rel="noopener"><svg><use href="#i-gh"/></svg>View code</a>
+    </div>
+    <div class="meta">Android 9+ · iOS coming soon · Free · Open source on GitHub</div>
+  </div>
+  <div class="phones" aria-label="Vital screenshots">
+    <div class="phone p1"><img src="assets/today-middle.png" alt="Water, outdoor, workouts and mood cards"></div>
+    <div class="phone p3"><img src="assets/today-bottom.png" alt="Habits, food, journal and body check-in cards"></div>
+    <div class="phone p2"><img src="assets/today-top.png" alt="Today screen with sleep, weight, blood pressure, steps and screen time"></div>
+  </div>
+</div></header>
+
+<section id="tracks"><div class="wrap">
+  <div class="eyebrow reveal">What it tracks</div>
+  <h2 class="reveal">Everything for a day, on one screen.</h2>
+  <p class="lead reveal">Each metric has its own soft colour, used everywhere for that metric — cards, charts and icons — so you learn the app by sight.</p>
+  <div class="cards">
+    <div class="card reveal"><div class="ico c-clay"><svg><use href="#i-scale"/></svg></div><h3>Weight</h3><p>Morning and night, each time-stamped. Trends use the morning value.</p></div>
+    <div class="card reveal"><div class="ico c-rose"><svg><use href="#i-heart"/></svg></div><h3>Blood pressure</h3><p>Morning and evening sessions, up to three readings with pulse and an ACC/AHA category.</p></div>
+    <div class="card reveal"><div class="ico c-leaf"><svg><use href="#i-steps"/></svg></div><h3>Steps</h3><p>Counted live by your phone's step sensor, with Health Connect as backup.</p></div>
+    <div class="card reveal"><div class="ico c-lake"><svg><use href="#i-drop"/></svg></div><h3>Water</h3><p>One tap for +250 or +500 ml, with undo. Shown in litres.</p></div>
+    <div class="card reveal"><div class="ico c-dusk"><svg><use href="#i-moon"/></svg></div><h3>Sleep</h3><p>A single toggle for bed and wake. Handles midnight, naps and forgotten toggles.</p></div>
+    <div class="card reveal"><div class="ico c-ochre"><svg><use href="#i-phone"/></svg></div><h3>Screen time</h3><p>Read from Usage Access, with a manual override whenever you like.</p></div>
+    <div class="card reveal"><div class="ico c-moss"><svg><use href="#i-dumb"/></svg></div><h3>Workouts</h3><p>Type, minutes and effort 1–10, as many as you did that day.</p></div>
+    <div class="card reveal"><div class="ico c-plum"><svg><use href="#i-smile"/></svg></div><h3>Mood, energy, stress</h3><p>Three quick 1–5 scales, plus a sleep-quality rating on waking.</p></div>
+    <div class="card reveal"><div class="ico c-forest"><svg><use href="#i-check"/></svg></div><h3>Habits &amp; medicines</h3><p>Daily check-offs with streaks. Archive, never lose history.</p></div>
+    <div class="card reveal"><div class="ico c-leaf"><svg><use href="#i-fork"/></svg></div><h3>Food</h3><p>How clean did you eat, 1–5, and optional protein grams.</p></div>
+    <div class="card reveal"><div class="ico c-ochre"><svg><use href="#i-sun"/></svg></div><h3>Outdoor time</h3><p>Minutes of daylight outside, with a daily goal.</p></div>
+    <div class="card reveal"><div class="ico c-clay"><svg><use href="#i-note"/></svg></div><h3>Journal</h3><p>One short note per day, in a serif that feels like paper.</p></div>
+  </div>
+</div></section>
+
+<section id="insights"><div class="wrap">
+  <div class="eyebrow reveal">Insights</div>
+  <h2 class="reveal">Years of data, readable at a glance.</h2>
+  <p class="lead reveal">Charts for 7 days to all time, with moving averages and streaks. Sample data shown below.</p>
+  <div class="panel reveal">
+    <div class="split">
+      <div>
+        <div class="tabs" id="tabs"><button class="on" data-k="weight">Weight</button><button data-k="bp">Blood pressure</button><button data-k="steps">Steps</button></div>
+        <div class="chart-title"><span id="ct">Morning weight · 30 days</span><b id="cv">—</b></div>
+        <svg class="chart" id="chart" viewBox="0 0 520 240" role="img" aria-label="Sample chart"></svg>
+        <div class="legend" id="leg"></div>
+      </div>
+      <div>
+        <h3 style="font-size:26px;margin-bottom:10px">Made to be calm.</h3>
+        <p style="color:var(--ink2);margin-bottom:12px">One line per chart, in that metric's colour. Faint grid, no gradients, no animated draw-ons. A 7-day average shows the real trend underneath daily noise.</p>
+        <p style="color:var(--ink2)">Switch ranges — 7D, 30D, 90D, 1Y, All — weekly and monthly averages, and current and best streaks for every habit.</p>
+      </div>
+    </div>
+  </div>
+</div></section>
+
+<section id="body"><div class="wrap">
+  <div class="eyebrow reveal">Body check-ins</div>
+  <h2 class="reveal">A tape measure, every 15 or 30 days.</h2>
+  <p class="lead reveal">A guided check-in walks through 13 sites one at a time, with a line-drawn figure, how-to text and your previous value. Changes are computed on your phone, never by AI.</p>
+  <div class="panel reveal"><div class="split">
+    <svg viewBox="0 0 240 380" style="width:100%;max-width:260px;margin:0 auto;display:block" role="img" aria-label="Body figure with measured sites highlighted">
+      <g fill="none" stroke="#6A6155" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+        <circle cx="120" cy="36" r="20"/><path d="M112 56v14M128 56v14"/>
+        <path d="M88 76c-18 4-30 12-34 34l-12 78M152 76c18 4 30 12 34 34l12 78"/>
+        <path d="M88 76h64l-6 110c-2 14 2 24 2 40M94 76l6 110c2 14-2 24-2 40"/>
+        <path d="M100 226l-8 130M140 226l8 130M120 190v36"/>
+      </g>
+      <g fill="#F3E2D6" stroke="#9C5233" stroke-width="2">
+        <ellipse cx="120" cy="92" rx="30" ry="6"/><ellipse cx="120" cy="108" rx="32" ry="6"/><ellipse cx="120" cy="124" rx="30" ry="6"/>
+        <ellipse cx="120" cy="160" rx="27" ry="6"/><ellipse cx="120" cy="180" rx="26" ry="6"/>
+        <ellipse cx="52" cy="134" rx="9" ry="5"/><ellipse cx="188" cy="134" rx="9" ry="5"/>
+        <ellipse cx="102" cy="244" rx="13" ry="5"/><ellipse cx="138" cy="244" rx="13" ry="5"/>
+        <ellipse cx="102" cy="290" rx="11" ry="5"/><ellipse cx="138" cy="290" rx="11" ry="5"/>
+        <ellipse cx="98" cy="330" rx="9" ry="5"/><ellipse cx="142" cy="330" rx="9" ry="5"/>
+      </g>
+    </svg>
+    <div>
+      <table>
+        <tr><th>Site</th><th>Latest</th><th>vs previous</th><th>vs first</th></tr>
+        <tr><td>Tummy</td><td class="n">88.5 cm</td><td class="n">↓ 1.5</td><td class="n">↓ 4.0</td></tr>
+        <tr><td>Chest</td><td class="n">101.5 cm</td><td class="n">↑ 0.8</td><td class="n">↑ 2.1</td></tr>
+        <tr><td>Bicep L / R</td><td class="n">33.0 / 33.6</td><td class="n">– 0.2</td><td class="n">↑ 0.9</td></tr>
+        <tr><td>Thigh L / R</td><td class="n">52.0 / 52.3</td><td class="n">↓ 0.6</td><td class="n">↓ 1.1</td></tr>
+        <tr><td>Calf L / R</td><td class="n">37.5 / 37.8</td><td class="n">– 0.1</td><td class="n">– 0.3</td></tr>
+      </table>
+      <p style="font-size:13px;color:var(--ink3);margin-top:14px">Sample values. Changes use neutral ink, not red and green — whether a change is "good" depends on your goal.</p>
+    </div>
+  </div></div>
+</div></section>
+
+<section id="ai"><div class="wrap">
+  <div class="eyebrow reveal">Optional AI analysis</div>
+  <h2 class="reveal">Bring your own model.</h2>
+  <p class="lead reveal">After two check-ins, tap Analyse for a short coach-style note: where you're losing, gaining or steady, left–right balance, and up to three things to focus on. It runs only when you tap it.</p>
+  <div class="flow reveal">
+    <div class="step"><div class="ico c-forest" style="margin:auto"><svg><use href="#i-tape"/></svg></div><b>Your numbers</b>Measurements and averages — no name, email or ID</div>
+    <div class="step"><div class="ico c-dusk" style="margin:auto"><svg><use href="#i-chart"/></svg></div><b>Any provider</b>OpenAI- or Anthropic-compatible, your URL, model and key</div>
+    <div class="step"><div class="ico c-lake" style="margin:auto"><svg><use href="#i-note"/></svg></div><b>A short note</b>Saved to your account so you don't pay twice</div>
+  </div>
+  <p style="color:var(--ink2);margin-top:22px;max-width:640px">Progress photos stay on your phone and are sent only if you switch "Include progress photos" on for that run. Your key is encrypted with the Android Keystore and never leaves the device.</p>
+</div></section>
+
+<section id="privacy"><div class="wrap">
+  <div class="eyebrow reveal">Your data</div>
+  <h2 class="reveal">Yours alone.</h2>
+  <p class="lead reveal">Sign in with Google and your days are stored in your own private Firestore space. Rules allow only you to read or write it, and it works offline.</p>
+  <div class="flow reveal">
+    <div class="step"><b>Phone</b>Sensors, Health Connect, Usage Access</div>
+    <div class="step"><b>Vital</b>Kotlin · Jetpack Compose</div>
+    <div class="step"><b>Firestore</b>Private to your account, offline-first</div>
+    <div class="step"><b>Export</b>JSON and CSV backup anytime</div>
+  </div>
+</div></section>
+
+<section id="build"><div class="wrap">
+  <div class="eyebrow reveal">How it's built</div>
+  <h2 class="reveal">Native, quick and quiet.</h2>
+  <p class="lead reveal">Pure Kotlin and Jetpack Compose, built entirely from the terminal. A release build opens in about half a second.</p>
+  <div class="chips reveal">
+    <span class="chip">Kotlin</span><span class="chip">Jetpack Compose</span><span class="chip">Material 3</span><span class="chip">Cloud Firestore</span><span class="chip">Firebase Auth</span><span class="chip">Health Connect</span><span class="chip">UsageStats</span><span class="chip">Step sensor</span><span class="chip">WorkManager</span><span class="chip">Vico charts</span><span class="chip">Android Keystore</span><span class="chip">OkHttp</span>
+  </div>
+  <div class="tl reveal" style="margin-top:28px">
+    <a href="https://github.com/PVHKR7/Vital/tree/main/app/src/main/java/com/mavik/vital" target="_blank" rel="noopener" style="text-decoration:none"><div><b>SOURCE</b><span>App code</span>Kotlin screens, data and logic</div></a>
+    <a href="https://github.com/PVHKR7/Vital/blob/main/AGENTS.md" target="_blank" rel="noopener" style="text-decoration:none"><div><b>SPEC</b><span>AGENTS.md</span>The full build specification</div></a>
+    <a href="https://github.com/PVHKR7/Vital/blob/main/DESIGN.md" target="_blank" rel="noopener" style="text-decoration:none"><div><b>DESIGN</b><span>DESIGN.md</span>Colours, type and components</div></a>
+    <a href="https://github.com/PVHKR7/Vital/tree/main/app/src/test/java/com/mavik/vital" target="_blank" rel="noopener" style="text-decoration:none"><div><b>TESTS</b><span>Unit tests</span>BP, sleep, steps, body maths</div></a>
+  </div>
+  <div class="swatches reveal">
+    <div class="sw" style="background:#F6F1E7"><b>Cream</b>#F6F1E7</div>
+    <div class="sw" style="background:#E1EADB;color:#2F5D45"><b>Forest tint</b>#E1EADB</div>
+    <div class="sw" style="background:#F3E2D6;color:#9C5233"><b>Clay</b>weight</div>
+    <div class="sw" style="background:#F4DEDF;color:#A23E4C"><b>Rose</b>blood pressure</div>
+    <div class="sw" style="background:#E2EBD9;color:#457040"><b>Leaf</b>steps</div>
+    <div class="sw" style="background:#DCEAEC;color:#2F6F82"><b>Lake</b>water</div>
+    <div class="sw" style="background:#E3E3F0;color:#53568A"><b>Dusk</b>sleep</div>
+    <div class="sw" style="background:#F2E7CC;color:#87631A"><b>Ochre</b>screen time</div>
+  </div>
+  <div class="tl reveal">
+    <div><b>M0–M2</b><span>Foundation</span>Skeleton, sign-in, core metrics</div>
+    <div><b>M3–M4</b><span>Sleep &amp; sensors</span>Sleep toggle, steps, screen time</div>
+    <div><b>M5–M6</b><span>Extras &amp; history</span>Habits, workouts, charts</div>
+    <div><b>M7–M8</b><span>Settings &amp; body</span>Reminders, export, check-ins</div>
+    <div><b>M9</b><span>AI analysis</span>Any provider, photos on-device</div>
+    <div><b>M10</b><span>Smooth</span>Release build and motion</div>
+  </div>
+</div></section>
+
+<section id="ios" style="padding-top:0"><div class="wrap">
+  <div class="panel reveal" style="margin-top:0;display:flex;gap:24px;align-items:center;flex-wrap:wrap">
+    <div class="ico c-dusk" style="width:56px;height:56px;border-radius:16px"><svg style="width:28px;height:28px"><use href="#i-phone"/></svg></div>
+    <div style="flex:1;min-width:240px">
+      <div class="eyebrow" style="margin-bottom:6px">Coming next</div>
+      <h3 style="font-size:28px;margin-bottom:6px">Vital for iOS is on its way.</h3>
+      <p style="color:var(--ink2)">The iPhone app is the next update and will be built soon, with the same calm design and the same private account, so your data can follow you. Watch the <a href="https://github.com/PVHKR7/Vital" style="color:var(--forest)">GitHub repository</a> for progress.</p>
+    </div>
+  </div>
+</div></section>
+
+<section style="padding-top:0"><div class="final reveal">
+  <h2>Try Vital.</h2>
+  <p>Install the APK on your Android phone, or read the source code on GitHub.</p>
+  <div class="cta">
+    <a class="btn btn-primary" href="https://github.com/PVHKR7/Vital/releases/latest/download/Vital.apk" download><svg><use href="#i-dl"/></svg>Download APK</a>
+    <a class="btn btn-ghost" href="https://github.com/PVHKR7/Vital" target="_blank" rel="noopener"><svg><use href="#i-gh"/></svg>View code</a>
+  </div>
+  <div class="meta">This is a personal build, not from the Play Store. Android will ask you to allow installs from your browser or file manager.</div>
+</div></section>
+
+<footer>Vital · a personal project · <a href="privacy.html">Privacy Policy</a> · <a href="terms.html">Terms</a> · <a href="https://github.com/PVHKR7/Vital">GitHub</a><br>Not medical advice. Blood-pressure categories are for information only.</footer>
+
+<script>
+// scroll reveal
+const io=new IntersectionObserver(es=>es.forEach(e=>{if(e.isIntersecting){e.target.classList.add('in');io.unobserve(e.target)}}),{threshold:.12});
+document.querySelectorAll('.reveal').forEach(el=>io.observe(el));
+
+// sample charts (illustrative data)
+const W=520,H=240,P={l:36,r:10,t:14,b:26};
+const rnd=(s=>()=>(s=(s*9301+49297)%233280)/233280)(7);
+const wt=Array.from({length:30},(_,i)=>96.5-i*.11+(rnd()-.5)*.7);
+const ma=wt.map((_,i)=>{const a=wt.slice(Math.max(0,i-6),i+1);return a.reduce((x,y)=>x+y)/a.length});
+const sys=Array.from({length:30},()=>122+(rnd()-.5)*14), dia=Array.from({length:30},()=>79+(rnd()-.5)*8), pul=Array.from({length:30},()=>66+(rnd()-.5)*8);
+const stp=Array.from({length:30},(_,i)=>5500+rnd()*6000+(i%7>4?1500:0));
+const sets={
+ weight:{title:'Morning weight · 30 days',val:'95.1 kg',lines:[{d:wt,c:'#9C5233',o:.35,w:1.5},{d:ma,c:'#9C5233',w:2.5}],leg:[['#9C5233','Morning weight'],['#9C5233','7-day average']],min:92,max:98},
+ bp:{title:'Blood pressure · 30 days',val:'123 / 80',lines:[{d:sys,c:'#A23E4C',w:2.2},{d:dia,c:'#A23E4C',o:.5,w:2.2},{d:pul,c:'#C99AA1',w:1.5}],leg:[['#A23E4C','Systolic'],['#A23E4C','Diastolic'],['#C99AA1','Pulse']],min:55,max:135},
+ steps:{title:'Steps · 30 days',val:'8,214',bars:stp,c:'#457040',goal:10000,leg:[['#457040','Steps'],['#7F7566','Goal 10,000']],min:0,max:13000}
+};
+const svg=document.getElementById('chart');
+function draw(k){
+  const s=sets[k],iw=W-P.l-P.r,ih=H-P.t-P.b,n=30;
+  const X=i=>P.l+i*iw/(n-1),Y=v=>P.t+ih-(v-s.min)/(s.max-s.min)*ih;
+  let h='';
+  for(let g=0;g<=4;g++){const y=P.t+g*ih/4,v=s.max-g*(s.max-s.min)/4;
+    h+=`<line x1="${P.l}" x2="${W-P.r}" y1="${y}" y2="${y}" stroke="#E3DACA" stroke-width="1"/><text x="${P.l-8}" y="${y+4}" text-anchor="end" font-size="10" fill="#7F7566" font-family="Manrope">${Math.round(v).toLocaleString()}</text>`}
+  [0,7,14,21,29].forEach(i=>h+=`<text x="${X(i)}" y="${H-6}" text-anchor="middle" font-size="10" fill="#7F7566" font-family="Manrope">${i==29?'Today':'-'+(29-i)+'d'}</text>`);
+  if(s.bars){const bw=iw/n*.62;s.bars.forEach((v,i)=>h+=`<rect x="${X(i)-bw/2}" y="${Y(v)}" width="${bw}" height="${P.t+ih-Y(v)}" rx="3" fill="${s.c}" opacity="${v>=s.goal?.9:.45}"/>`);
+    h+=`<line x1="${P.l}" x2="${W-P.r}" y1="${Y(s.goal)}" y2="${Y(s.goal)}" stroke="#7F7566" stroke-dasharray="4 4"/>`}
+  else s.lines.forEach(l=>{const d=l.d.map((v,i)=>`${i?'L':'M'}${X(i).toFixed(1)} ${Y(v).toFixed(1)}`).join('');
+    h+=`<path d="${d}" fill="none" stroke="${l.c}" stroke-width="${l.w}" stroke-linecap="round" stroke-linejoin="round" opacity="${l.o||1}"/>`});
+  svg.innerHTML=h;
+  document.getElementById('ct').textContent=s.title;document.getElementById('cv').textContent=s.val;
+  document.getElementById('leg').innerHTML=s.leg.map(x=>`<span><i style="background:${x[0]}"></i>${x[1]}</span>`).join('');
+}
+document.getElementById('tabs').addEventListener('click',e=>{const b=e.target.closest('button');if(!b)return;
+  document.querySelectorAll('#tabs button').forEach(x=>x.classList.toggle('on',x===b));draw(b.dataset.k)});
+draw('weight');
+</script>
+</body>
+</html>

@@ -1,0 +1,59 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Privacy Policy — Vital</title><meta name="theme-color" content="#F6F1E7">
+<link rel="icon" href="assets/icon.svg" type="image/svg+xml">
+<link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Manrope:wght@400;600;700&family=Newsreader:ital,opsz,wght@0,6..72,500;1,6..72,500&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="style.css"></head><body>
+<nav><div class="wrap"><a class="brand" href="index.html"><img src="assets/icon.svg" alt="">Vital</a>
+<ul><li><a href="privacy.html">Privacy</a></li><li><a href="terms.html">Terms</a></li></ul>
+<a class="btn btn-ghost" style="height:40px;padding:0 16px;font-size:14px" href="index.html">Back to site</a></div></nav>
+<main class="doc">
+<h1>Privacy Policy</h1>
+<div class="updated">Last updated: 9 December 2026</div>
+<div class="note">Short version: Vital stores the health and habit data you enter, in a private space tied to your Google account. It is not sold, not used for ads, and not shared. You can export or delete it at any time.</div>
+<p>Vital is a personal, open-source Android app for tracking daily health, fitness and habits. It is run by an individual, <strong>PVHKR7</strong> ("I", "me"), not a company. This policy explains what the app collects, where it goes and what you can do about it.</p>
+
+<h2>What is collected</h2>
+<ul>
+<li><strong>Account:</strong> when you sign in with Google, the app receives your Google account ID, name and email address. Sign-in is handled by Firebase Authentication.</li>
+<li><strong>Health and habit data you enter:</strong> weight, blood pressure and pulse, water, sleep times and quality, workouts, mood/energy/stress, food score, outdoor time, habits, medicines or supplements, journal notes and body measurements.</li>
+<li><strong>Data read from your phone, with your permission:</strong> your step count (the phone's step sensor, and Health Connect if you allow it) and daily screen time (Usage Access). Steps and screen time are stored as daily totals.</li>
+<li><strong>Progress photos (optional):</strong> kept only on your phone. They are never uploaded to my servers, and are excluded from app backups and exports.</li>
+</ul>
+
+<h2>Where it is stored</h2>
+<p>Your entries are stored in Google Cloud Firestore, in a Firebase project that I own. Each person's data sits under their own account ID, and the security rules allow only that signed-in account to read or write it. The app also keeps a local copy so it works offline.</p>
+<p>Because I own the Firebase project, I could technically see stored data through the Firebase console. I do not look at your data, and will only access it if you ask me to help with a problem. The data is stored on Google's infrastructure, so Google's own terms and security apply too.</p>
+
+<h2>Optional AI analysis</h2>
+<p>If you set up an AI provider in Settings and tap <strong>Analyse</strong>, a summary of your body measurements and daily averages is sent to the provider and model <em>you</em> chose, using the key <em>you</em> entered. No name, email or account ID is included. Photos are sent only if you switch on "Include progress photos" for that run. That provider's privacy terms apply to what you send. Nothing is sent unless you tap the button. Your API key is encrypted on your phone and never stored in Firestore or in exports.</p>
+
+<h2>What is not done</h2>
+<ul>
+<li>No selling or renting of data, no advertising, no third-party analytics or tracking SDKs added by the app.</li>
+<li>No medical advice. Blood-pressure categories are shown for information only.</li>
+</ul>
+
+<h2>Your choices</h2>
+<ul>
+<li><strong>Export:</strong> Settings → Export gives you all your data as JSON or CSV.</li>
+<li><strong>Permissions:</strong> you can withdraw step, activity, usage-access, Health Connect and notification permissions in your phone's settings at any time. The app keeps working with manual entry.</li>
+<li><strong>Deletion:</strong> Settings → Account → <strong>Delete account and data</strong> permanently removes everything stored about you: all entries on the server (days, sleep, workouts, habits, medicines, measurements and analyses), the progress photos and settings on your phone, and your Vital account. You confirm by typing DELETE and choosing your Google account again. It cannot be undone, so export first if you want a copy. If you cannot use the app, open an issue below and I will delete your data from Firestore for you. Removing the app from your phone also erases local data and photos.</li>
+<li><strong>Access and correction:</strong> you can view and edit everything in the app itself.</li>
+</ul>
+
+<h2>Retention</h2>
+<p>Data is kept until you ask for it to be deleted, so that years of history stay available to you.</p>
+
+<h2>Children</h2>
+<p>Vital is not intended for children under 16, and I do not knowingly collect their data.</p>
+
+<h2>Changes</h2>
+<p>If this policy changes, the date above will change and, for significant changes, the app will tell you.</p>
+
+<h2>Contact</h2>
+<p>Questions or deletion requests: please open an issue at <a href="https://github.com/PVHKR7/Vital/issues">github.com/PVHKR7/Vital/issues</a>. Please do not post personal health information in a public issue; ask for a private way to continue instead.</p>
+</main>
+<footer>Vital · a personal project · <a href="index.html">Home</a> · <a href="privacy.html">Privacy Policy</a> · <a href="terms.html">Terms</a> · <a href="https://github.com/PVHKR7/Vital">GitHub</a></footer>
+</body></html>
