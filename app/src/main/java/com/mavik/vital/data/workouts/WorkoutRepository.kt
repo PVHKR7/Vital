@@ -30,6 +30,20 @@ class WorkoutRepository(
         awaitClose { registration.remove() }
     }
 
+    fun observeBetween(uid: String, startKey: String, endKey: String): Flow<List<Workout>> = callbackFlow {
+        val registration = col(uid)
+            .whereGreaterThanOrEqualTo("date", startKey)
+            .whereLessThanOrEqualTo("date", endKey)
+            .addSnapshotListener { snapshot, error ->
+                if (error != null) {
+                    close(error)
+                    return@addSnapshotListener
+                }
+                trySend(snapshot?.documents?.mapNotNull { it.toWorkout() }?.sortedBy { it.date }.orEmpty())
+            }
+        awaitClose { registration.remove() }
+    }
+
     suspend fun add(
         uid: String,
         dayKey: String,
