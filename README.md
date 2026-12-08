@@ -6,6 +6,8 @@ A personal, single-user Android app for daily health, fitness and personality tr
 Warm, calm, paper-like — a well-kept notebook, not a sci-fi dashboard.
 
 - **Stack:** Kotlin, Jetpack Compose + Material 3, MVVM, Cloud Firestore, Firebase Auth (Google Sign-In), Health Connect, any OpenAI- or Anthropic-compatible multimodal AI model for body analysis.
+- **Website:** https://pvhkr7.github.io/Vital (privacy policy and terms included)
+- **Download:** [latest APK](https://github.com/PVHKR7/Vital/releases/latest/download/Vital.apk)
 - **Package:** `com.mavik.vital`
 - **Build spec:** see `AGENTS.md`
 - **Design system:** see `DESIGN.md` (source of truth for colour, type, components) and `design/preview.html` (visual reference).
